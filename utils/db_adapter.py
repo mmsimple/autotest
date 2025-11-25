@@ -1,6 +1,6 @@
 from typing import Dict, List, Any
 from pathlib import Path
-from DBUtils.PooledDB import PooledDB
+from dbutils.pooled_db import PooledDB
 from .common import logger
 
 # 动态导入数据库驱动

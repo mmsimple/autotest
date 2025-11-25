@@ -1,0 +1,8 @@
+# tests/module1/config.yaml
+# API基础配置（核心：写你的请求IP/域名）
+api:
+  # 基础URL格式：http://[IP]:[端口]/[接口前缀]（根据实际接口调整）
+  base_url: "http://10.0.0.229:30986/ideas-ap-service"  # 示例：IP+端口+接口前缀
+  # 或域名格式：base_url: "https://api.test.com/v1"
+  timeout: 15  # 接口超时时间（秒）
+

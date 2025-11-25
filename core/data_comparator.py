@@ -1,6 +1,6 @@
 from deepdiff import DeepDiff
 from typing import Dict, List, Any, Optional
-from ..utils.common import logger
+from utils.common import logger
 
 class DataComparator:
     """响应数据对比工具：支持忽略字段、无序数组、类型兼容"""
@@ -28,10 +28,11 @@ class DataComparator:
         # 处理忽略字段（转换为DeepDiff支持的路径格式）
         for field in ignore_fields:
             if "." in field:
-                # 嵌套字段转换："a.b.c" → "root['a']['b']['c']"
                 path_parts = field.split(".")
-                path = f"root['{''][''.join(path_parts)}']"
+                # 正确拼接嵌套字段路径，例如"a.b.c" → "root['a']['b']['c']"
+                path = "root" + "".join([f"['{part}']" for part in path_parts])
                 exclude_paths.append(path)
+
             else:
                 exclude_paths.append(f"root['{field}']")
         

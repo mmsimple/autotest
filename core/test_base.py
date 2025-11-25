@@ -1,11 +1,12 @@
 import pytest
 from pathlib import Path
-from typing import Dict, Optional, Any
+from typing import Dict, Optional, Any, List
 from .api_client import ApiClient
 from .data_comparator import DataComparator
-from ..utils.data_loader import DataLoader
-from ..utils.db_adapter import DatabaseAdapter
-from ..utils.common import logger
+from utils.data_loader import DataLoader
+from utils.db_adapter import DatabaseAdapter
+from utils.common import logger
+import json
 
 class ApiTestBase:
     """API测试基类：所有测试用例继承此类"""
@@ -26,9 +27,9 @@ class ApiTestBase:
         config_path = Path(cls.module_path) / "config.yaml"
         cls.config = DataLoader.load_yaml(str(config_path))
         
-        # 2. 加载认证配置（common/test_auth.yaml）
-        auth_path = Path(cls.module_path) / "common" / "test_auth.yaml"
-        cls.auth_info = DataLoader.load_yaml(str(auth_path))
+        # # 2. 加载认证配置（common/test_auth.yaml）
+        # auth_path = Path(cls.module_path) / "common" / "test_auth.yaml"
+        # cls.auth_info = DataLoader.load_yaml(str(auth_path))
         
         # 3. 初始化API客户端
         api_config = cls.config.get("api", {})
@@ -126,4 +127,34 @@ class ApiTestBase:
             expected=expected_data,
             ignore_fields=ignore_fields,
             array_order_insensitive=array_order_insensitive
+        )
+
+        # tests/test_module1_api.py（修改测试脚本中的请求逻辑）
+    def test_api_normal_use(self, case_file):
+        """测试普通API能否正常使用（支持JSON格式参数）"""
+        # 1. 加载用例
+        case = self.load_case(case_file)
+        request_config = case["request"]
+        expected_config = case["expected"]
+        compare_config = case.get("compare", {})
+        
+        # 2. 发送API请求（新增params_json和params_file参数传递）
+        response = self.api_client.send_request(
+            method=request_config["method"],
+            url_path=request_config["url_path"],
+            params=request_config.get("params"),  # 原有格式
+            params_json=request_config.get("params_json"),  # 新增：JSON字符串格式
+            params_file=request_config.get("params_file"),  # 新增：JSON文件格式
+            json_data=json.loads(request_config.get("json_data")),  # POST/PUT的JSON请求体
+            data=request_config.get("data"),  # 表单请求体
+            headers=request_config.get("headers")
+        )
+        
+        # 3. 验证接口是否正常使用
+        self.assert_api(
+            response=response,
+            expected_status_code=expected_config["status_code"],
+            expected_data=expected_config.get("data"),
+            ignore_fields=compare_config.get("ignore_fields", []),
+            array_order_insensitive=compare_config.get("array_order_insensitive", False)
         )
