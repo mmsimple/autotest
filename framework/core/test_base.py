@@ -8,6 +8,8 @@ from utils.db_adapter import DatabaseAdapter
 from utils.common import logger
 import json
 
+
+
 class ApiTestBase:
     """API测试基类：所有测试用例继承此类"""
     # 子类必须指定的参数
@@ -34,7 +36,7 @@ class ApiTestBase:
         # 3. 初始化API客户端
         api_config = cls.config.get("api", {})
         base_url = api_config.get("base_url")
-        if not base_url:
+        if not base_url:   
             raise ValueError("配置文件中未指定api.base_url")
         cls.api_client = ApiClient(
             base_url=base_url,
@@ -59,6 +61,26 @@ class ApiTestBase:
         
         logger.info(f"===== {cls.__name__} 测试类初始化完成 =====")
     
+    def init_config(self):
+
+        if not hasattr(self, "config"):
+            raise RuntimeError("请先加载模块配置（config.yaml）")
+        
+        # 初始化API客户端（使用从config.yaml中读取的配置）
+        api_config = self.config.get("api", {})
+        self.api_client = ApiClient(
+            base_url=api_config["base_url"],
+            timeout=api_config.get("timeout", 15)
+        )
+        logger.info(f"基于模块配置初始化API客户端：{api_config['base_url']}")
+
+        # 加载数据库配置（如果有的话）
+        db_config = self.config.get("database")
+        if db_config:
+            self.db_adapter = DatabaseAdapter(db_config)
+
+
+
     def setup_method(self):
         """方法级别前置：执行SQL初始化数据"""
         if not self.db_adapter:
@@ -130,13 +152,12 @@ class ApiTestBase:
         )
 
         # tests/test_module1_api.py（修改测试脚本中的请求逻辑）
-    def test_api_normal_use(self, case_file):
+    def test_api_normal_use(self, case_data):
         """测试普通API能否正常使用（支持JSON格式参数）"""
         # 1. 加载用例
-        case = self.load_case(case_file)
-        request_config = case["request"]
-        expected_config = case["expected"]
-        compare_config = case.get("compare", {})
+        request_config = case_data["request"]
+        expected_config = case_data["expected"]
+        compare_config = case_data.get("compare", {})
         
         # 2. 发送API请求（新增params_json和params_file参数传递）
         response = self.api_client.send_request(

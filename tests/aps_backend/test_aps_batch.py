@@ -17,7 +17,7 @@ class TestApsBatch(ApiTestBase):
     def setup_class(cls):
         super().setup_class()
         # 扫描所有目录下的用例文件（调用基类新增的方法）
-        self.case_files = self.scan_all_case_files()  # 这里改为实例属性，避免类属性共享问题
+        cls.case_files = cls.scan_all_case_files()  # 这里改为实例属性，避免类属性共享问题
 
 # 动态生成测试方法：适配多目录下的用例文件
 # 注意：使用实例方法扫描目录，而非类属性（因为需要依赖 module_path 和 function_dir 配置）

@@ -36,8 +36,9 @@ def init_logger(name: str = "api_auto_framework", log_file: Optional[str] = None
 logger = init_logger()
 
 def get_abs_path(relative_path: str) -> str:
-    """获取绝对路径（兼容相对路径/绝对路径）"""
+    """相对路径基于项目根目录（mas_autotest_project）"""
     if Path(relative_path).is_absolute():
         return relative_path
-    # 相对路径基于当前执行目录
-    return str(Path(os.getcwd()) / relative_path)
+    # 从当前文件定位到项目根目录（根据实际层级调整）
+    project_root = Path(__file__).parent.parent.parent
+    return str(project_root / relative_path)

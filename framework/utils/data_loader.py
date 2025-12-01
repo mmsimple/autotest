@@ -3,10 +3,24 @@ import csv
 from pathlib import Path
 from typing import Dict, List, Any
 from .common import logger
+import os
+
 
 class DataLoader:
     """YAML/CSV数据加载工具"""
     
+    # 新增：读取环境变量的方法
+    @staticmethod
+    def get_env(env_name: str, default: Any = None) -> Any:
+        """
+        读取环境变量
+        :param env_name: 环境变量名
+        :param default: 默认值（当环境变量不存在时使用）
+        :return: 环境变量值或默认值
+        """
+        return os.getenv(env_name, default)
+
+
     @staticmethod
     def load_yaml(file_path: str) -> Dict[str, Any]:
         """加载YAML文件（支持相对路径/绝对路径）"""
