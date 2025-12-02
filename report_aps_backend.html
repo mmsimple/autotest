@@ -3,11 +3,11 @@
   <head>
     <meta charset="utf-8"/>
     <title id="head-title">report_aps_backend.html</title>
-      <link href="assets\style.css" rel="stylesheet" type="text/css"/>
+      <link href="assets/style.css" rel="stylesheet" type="text/css"/>
   </head>
   <body>
     <h1 id="title">report_aps_backend.html</h1>
-    <p>Report generated on 02-Dec-2025 at 20:00:55 by <a href="https://pypi.python.org/pypi/pytest-html">pytest-html</a>
+    <p>Report generated on 02-Dec-2025 at 22:06:15 by <a href="https://pypi.python.org/pypi/pytest-html">pytest-html</a>
         v4.1.1</p>
     <div id="environment-header">
       <h2>Environment</h2>
@@ -61,7 +61,7 @@
         <h2>Summary</h2>
         <div class="additional-summary prefix">
         </div>
-        <p class="run-count">0 test took 0 ms.</p>
+        <p class="run-count">1 test took 00:00:14.</p>
         <p class="filter">(Un)check the boxes to filter the results.</p>
         <div class="summary__reload">
           <div class="summary__reload__button hidden" onclick="location.reload()">
@@ -73,8 +73,8 @@
           <div class="filters">
             <input checked="true" class="filter" name="filter_checkbox" type="checkbox" data-test-result="failed" disabled/>
             <span class="failed">0 Failed,</span>
-            <input checked="true" class="filter" name="filter_checkbox" type="checkbox" data-test-result="passed" disabled/>
-            <span class="passed">0 Passed,</span>
+            <input checked="true" class="filter" name="filter_checkbox" type="checkbox" data-test-result="passed" />
+            <span class="passed">1 Passed,</span>
             <input checked="true" class="filter" name="filter_checkbox" type="checkbox" data-test-result="skipped" disabled/>
             <span class="skipped">0 Skipped,</span>
             <input checked="true" class="filter" name="filter_checkbox" type="checkbox" data-test-result="xfailed" disabled/>
@@ -108,7 +108,7 @@
     </table>
   </body>
   <footer>
-    <div id="data-container" data-jsonblob="{&#34;environment&#34;: {&#34;Python&#34;: &#34;3.13.5&#34;, &#34;Platform&#34;: &#34;Windows-11-10.0.26100-SP0&#34;, &#34;Packages&#34;: {&#34;pytest&#34;: &#34;9.0.1&#34;, &#34;pluggy&#34;: &#34;1.6.0&#34;}, &#34;Plugins&#34;: {&#34;html&#34;: &#34;4.1.1&#34;, &#34;metadata&#34;: &#34;3.1.1&#34;}}, &#34;tests&#34;: {}, &#34;renderCollapsed&#34;: [&#34;passed&#34;], &#34;initialSort&#34;: &#34;result&#34;, &#34;title&#34;: &#34;report_aps_backend.html&#34;}"></div>
+    <div id="data-container" data-jsonblob="{&#34;environment&#34;: {&#34;Python&#34;: &#34;3.12.6&#34;, &#34;Platform&#34;: &#34;macOS-15.6.1-arm64-arm-64bit&#34;, &#34;Packages&#34;: {&#34;pytest&#34;: &#34;9.0.1&#34;, &#34;pluggy&#34;: &#34;1.6.0&#34;}, &#34;Plugins&#34;: {&#34;html&#34;: &#34;4.1.1&#34;, &#34;Faker&#34;: &#34;37.1.0&#34;, &#34;metadata&#34;: &#34;3.1.1&#34;, &#34;anyio&#34;: &#34;4.7.0&#34;}}, &#34;tests&#34;: {&#34;run_tests.py::TestAutoRunner::test_run_case[case_file0]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Passed&#34;, &#34;testId&#34;: &#34;run_tests.py::TestAutoRunner::test_run_case[case_file0]&#34;, &#34;duration&#34;: &#34;00:00:14&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Passed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;run_tests.py::TestAutoRunner::test_run_case[case_file0]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:14&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;------------------------------ Captured log setup ------------------------------\nINFO     api_auto_framework:data_loader.py:35 \u6210\u529f\u52a0\u8f7dYAML\u6587\u4ef6\uff1a/Users/simple/lmm/shuce/mas_autotest/tests/aps_backend/config.yaml\nINFO     api_auto_framework:api_client.py:14 \u521d\u59cb\u5316API\u5ba2\u6237\u7aef\uff0c\u57fa\u7840URL\uff1ahttp://10.0.0.229:30986/ideas-ap-service\n\n------------------------------ Captured log call -------------------------------\nINFO     api_auto_framework:run_tests.py:72 \n===== \u6267\u884c\u7528\u4f8b\uff1auser_list_case.yaml =====\nINFO     api_auto_framework:data_loader.py:35 \u6210\u529f\u52a0\u8f7dYAML\u6587\u4ef6\uff1a/Users/simple/lmm/shuce/mas_autotest/tests/aps_backend/function_test/user_list_case.yaml\nINFO     api_auto_framework:api_client.py:84 \u683c\u5f0f\uff1a&amp;lt;class &amp;#x27;dict&amp;#x27;&amp;gt;\nINFO     api_auto_framework:api_client.py:87 \n\u3010\u8bf7\u6c42\u3011POST http://10.0.0.229:30986/ideas-ap-service/api/v2/ideas/mrp/calc\nINFO     api_auto_framework:api_client.py:88 \u8bf7\u6c42\u5934\uff1a{&amp;#x27;User-Agent&amp;#x27;: &amp;#x27;python-requests/2.32.5&amp;#x27;, &amp;#x27;Accept-Encoding&amp;#x27;: &amp;#x27;gzip, deflate&amp;#x27;, &amp;#x27;Accept&amp;#x27;: &amp;#x27;*/*&amp;#x27;, &amp;#x27;Connection&amp;#x27;: &amp;#x27;keep-alive&amp;#x27;, &amp;#x27;scenarioId&amp;#x27;: &amp;#x27;34183&amp;#x27;}\nINFO     api_auto_framework:api_client.py:97 JSON\u6570\u636e\uff1a{&amp;#x27;saleDemandSelectorExpression&amp;#x27;: {&amp;#x27;sortExpressions&amp;#x27;: [{&amp;#x27;sortExpression&amp;#x27;: &amp;#x27;deliveryDate&amp;#x27;, &amp;#x27;sortType&amp;#x27;: &amp;#x27;asc&amp;#x27;}]}, &amp;#x27;inventorySelectorExpression&amp;#x27;: {&amp;#x27;sortExpressions&amp;#x27;: [{&amp;#x27;sortExpression&amp;#x27;: &amp;#x27;supplyType&amp;#x27;, &amp;#x27;sortType&amp;#x27;: &amp;#x27;asc&amp;#x27;, &amp;#x27;valueMapping&amp;#x27;: {&amp;#x27;inventory&amp;#x27;: 1, &amp;#x27;arrival_plan&amp;#x27;: 2}}]}}\nINFO     api_auto_framework:api_client.py:111 \n\u3010\u54cd\u5e94\u3011\u72b6\u6001\u7801\uff1a200\nINFO     api_auto_framework:api_client.py:114 \u54cd\u5e94\u4f53\uff1a{&amp;#x27;message&amp;#x27;: &amp;#x27;\u6210\u529f&amp;#x27;, &amp;#x27;code&amp;#x27;: 200, &amp;#x27;data&amp;#x27;: None, &amp;#x27;timestamp&amp;#x27;: 1764684375300, &amp;#x27;traceId&amp;#x27;: &amp;#x27;a3a0c3cec5294b40ac69547956a5e944&amp;#x27;}\nINFO     api_auto_framework:data_comparator.py:57 \u6570\u636e\u5bf9\u6bd4\u901a\u8fc7\n\n&#34;}]}, &#34;renderCollapsed&#34;: [&#34;passed&#34;], &#34;initialSort&#34;: &#34;result&#34;, &#34;title&#34;: &#34;report_aps_backend.html&#34;}"></div>
     <script>
       (function(){function r(e,n,t){function o(i,f){if(!n[i]){if(!e[i]){var c="function"==typeof require&&require;if(!f&&c)return c(i,!0);if(u)return u(i,!0);var a=new Error("Cannot find module '"+i+"'");throw a.code="MODULE_NOT_FOUND",a}var p=n[i]={exports:{}};e[i][0].call(p.exports,function(r){var n=e[i][1][r];return o(n||r)},p,p.exports,r,e,n,t)}return n[i].exports}for(var u="function"==typeof require&&require,i=0;i<t.length;i++)o(t[i]);return o}return r})()({1:[function(require,module,exports){
 const { getCollapsedCategory, setCollapsedIds } = require('./storage.js')

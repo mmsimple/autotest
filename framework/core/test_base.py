@@ -84,13 +84,14 @@ class ApiTestBase:
         self.config = DataLoader.load_yaml(str(config_path))
         logger.info(f"成功加载配置：{self.config}")
 
-    def _init_api_client(self, cls):
+    @classmethod
+    def _init_api_client(cls):
         """基于config初始化API客户端"""
-        api_config = self.config.get("api")
+        api_config = cls.config.get("api") # 注意改为 cls.config
         if not api_config or not api_config.get("base_url"):
             raise KeyError("config.yaml中缺少api.base_url配置")
         
-        self.api_client = ApiClient(
+        cls.api_client = ApiClient(
             base_url=api_config["base_url"],
             timeout=api_config.get("timeout", 15)
         )
@@ -167,7 +168,7 @@ class ApiTestBase:
         )
 
         # tests/test_module1_api.py（修改测试脚本中的请求逻辑）
-    def test_api_normal_use(self, case_data):
+    def api_normal_use(self, case_data):
         """测试普通API能否正常使用（支持JSON格式参数）"""
         # 1. 加载用例
         request_config = case_data["request"]

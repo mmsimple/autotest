@@ -1,91 +1,101 @@
 import sys
 import pytest
+import os
 from pathlib import Path
 from typing import List
+
+# 确保能找到 framework
+sys.path.append(str(Path(__file__).parent))
+
 from framework.core.test_base import ApiTestBase
 from framework.utils.common import logger, get_abs_path
 from framework.utils.data_loader import DataLoader
-import os
 
+# --- 新增：在模块级别获取模块名和用例 ---
+# 尝试从环境变量获取（由 main 函数设置），如果没设置则默认为空，避免 pytest 收集报错
+MODULE_NAME = os.getenv("MODULE_NAME", "")
 
-sys.path.append(str(Path(__file__).parent))
+def get_case_files() -> List[Path]:
+    """在 Pytest 收集阶段发现用例"""
+    if not MODULE_NAME:
+        return []
+    
+    # 计算绝对路径
+    case_root = get_abs_path(DataLoader.get_env("TEST_CASES_ROOT", "tests"))
+    module_path = Path(case_root) / MODULE_NAME
+    
+    files = []
+    if module_path.exists():
+        # 扫描你定义的三个子目录
+        for dir_name in ["function_test", "scene_test", "exception_test"]:
+            case_dir = module_path / dir_name
+            if case_dir.exists():
+                files.extend(list(case_dir.glob("*.yaml")))
+    
+    # 排序保证执行顺序一致
+    return sorted(files)
 
-# 关键：测试类名以 Test 开头（符合 pytest 规范）
+# 关键：在类定义之前就获取列表！
+CASE_FILES = get_case_files()
+
 class TestAutoRunner(ApiTestBase):
-    """自动测试执行器：通过参数化执行用例文件"""
-    # 类属性存储用例文件列表（pytest 扫描时可见）
-    case_files: List[Path] = []
-    module_name: str = ""  # 从命令行接收的模块名
+    """自动测试执行器"""
 
     @classmethod
     def setup_class(cls):
-        """类初始化：在 pytest 执行前加载用例文件"""
+        """类初始化：只负责加载配置和初始化客户端"""
+        # 注意：这里重新获取一遍路径是为了初始化 cls.config 等属性
         cls.module_name = os.getenv("MODULE_NAME")
-        if not Path(cls.module_path).exists():
-            raise FileNotFoundError(f"模块目录不存在：{cls.module_path}")
-        
-        # 初始化路径和配置
+        if not cls.module_name:
+             return
+             
         cls.case_root = get_abs_path(DataLoader.get_env("TEST_CASES_ROOT", "tests"))
         cls.module_path = Path(cls.case_root) / cls.module_name
 
-        print(f"模块目录：{cls.module_name}")
-        cls.function_dir = ["function_test", "scene_test", "exception_test"]
-        
-        # 加载配置和初始化客户端
+        # 加载配置
         cls._load_module_config()
+        # 初始化 API 客户端
         cls._init_api_client()
-        
-        # 发现用例文件并赋值给类属性（供参数化使用）
-        cls.case_files = cls.discover_cases()
-
-        print(f"用例文件列表：{cls.case_files}")
-        
-        #logger.info(f"共发现 {len(cls.case_files)} 个用例文件")
 
     @classmethod
     def _load_module_config(cls):
-        """加载模块配置（复用原有逻辑）"""
-        config_path = Path(cls.module_path) / "config.yaml"
+        """加载模块配置"""
+        config_path = cls.module_path / "config.yaml"
         if not config_path.exists():
-            raise FileNotFoundError(f"模块配置文件不存在：{config_path}")
+             raise FileNotFoundError(f"配置未找到: {config_path}")
         cls.config = DataLoader.load_yaml(str(config_path))
-        logger.info(f"加载模块配置：{config_path}")
 
-    @classmethod
-    def discover_cases(cls) -> List[Path]:
-        """发现用例文件（复用原有逻辑）"""
-        module_path = Path(cls.module_path)
-        if not module_path.exists():
-            raise FileNotFoundError(f"模块目录不存在：{module_path}")
-        
-        case_files = []
-        for dir_name in cls.function_dir:
-            case_dir = module_path / dir_name
-            if case_dir.exists():
-                case_files.extend(case_dir.glob("*.yaml"))
-        
-        if not case_files:
-            raise ValueError(f"模块 {cls.module_name} 下未找到用例文件")
-        return case_files
-
-    # 关键：参数化装饰器引用类属性 case_files
-    @pytest.mark.parametrize("case_file", case_files)
+    # 关键修改：直接使用模块级变量 CASE_FILES
+    @pytest.mark.parametrize("case_file", CASE_FILES)
     def test_run_case(self, case_file: Path):
-        """执行单个用例文件（pytest 可识别的测试方法）"""
+        """执行单个用例文件"""
         logger.info(f"\n===== 执行用例：{case_file.name} =====")
+        if not self.api_client:
+            self._init_api_client() # 双重保险
+            
         case_data = DataLoader.load_yaml(str(case_file))
-        self.test_api_normal_use(case_data)  # 复用基类的执行逻辑
+        self.api_normal_use(case_data)
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        logger.error("请指定模块名：python run_tests.py [模块名]")
+    # 命令行入口
+    if len(sys.argv) < 2:
+        print("用法: python run_tests.py <模块名>")
         sys.exit(1)
-    module_name = sys.argv[1]
-    print("开始执行测试...", sys.argv[1])
-    os.environ["MODULE_NAME"] = module_name
-    # 关键：在 pytest 运行前设置模块名（类属性可见）
-    TestAutoRunner.module_name = sys.argv[1]
     
-    # 执行 pytest 时指定当前文件，确保测试类被扫描
-    sys.argv = [sys.argv[0], __file__, "-v", "--html=report.html"]
-    pytest.main(sys.argv)
+    target_module = sys.argv[1]
+    
+    # 1. 设置环境变量，供上面的 get_case_files 读取
+    os.environ["MODULE_NAME"] = target_module
+    
+    # 2. 构造 pytest 参数
+    # -s: 允许控制台输出日志（解决 WinError 6 句柄错误）
+    # -v: 详细模式
+    pytest_args = [
+        "-v", 
+        "-s", 
+        __file__,  # 运行当前文件
+        f"--html=report_{target_module}.html"
+    ]
+    
+    print(f"开始测试模块: {target_module}")
+    pytest.main(pytest_args)
