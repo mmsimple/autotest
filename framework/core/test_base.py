@@ -24,9 +24,12 @@ class ApiTestBase:
     
     @classmethod
     def setup_class(cls):
+        
+
         """类级别前置：初始化配置、客户端、数据库"""
         # 1. 加载模块配置（config.yaml）
         config_path = Path(cls.module_path) / "config.yaml"
+        print('config_path', config_path)
         cls.config = DataLoader.load_yaml(str(config_path))
         
         # # 2. 加载认证配置（common/test_auth.yaml）
@@ -62,23 +65,35 @@ class ApiTestBase:
         logger.info(f"===== {cls.__name__} 测试类初始化完成 =====")
     
     def init_config(self):
+        """初始化配置（确保优先执行）"""
+        # 若未加载配置，则强制加载
+        if not self.config:
+            self.load_module_config()  # 显式调用配置加载
+        # 初始化API客户端（依赖config）
+        self._init_api_client()
 
-        if not hasattr(self, "config"):
-            raise RuntimeError("请先加载模块配置（config.yaml）")
+    def load_module_config(self):
+        """加载模块的config.yaml（独立方法，确保可被调用）"""
+        if not self.module_path:
+            raise ValueError("请在子类中设置 module_path（模块路径）")
         
-        # 初始化API客户端（使用从config.yaml中读取的配置）
-        api_config = self.config.get("api", {})
+        config_path = Path(self.module_path) / "config.yaml"
+        if not config_path.exists():
+            raise FileNotFoundError(f"配置文件不存在：{config_path}")
+        
+        self.config = DataLoader.load_yaml(str(config_path))
+        logger.info(f"成功加载配置：{self.config}")
+
+    def _init_api_client(self, cls):
+        """基于config初始化API客户端"""
+        api_config = self.config.get("api")
+        if not api_config or not api_config.get("base_url"):
+            raise KeyError("config.yaml中缺少api.base_url配置")
+        
         self.api_client = ApiClient(
             base_url=api_config["base_url"],
             timeout=api_config.get("timeout", 15)
         )
-        logger.info(f"基于模块配置初始化API客户端：{api_config['base_url']}")
-
-        # 加载数据库配置（如果有的话）
-        db_config = self.config.get("database")
-        if db_config:
-            self.db_adapter = DatabaseAdapter(db_config)
-
 
 
     def setup_method(self):
