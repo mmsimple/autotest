@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 from pathlib import Path
@@ -5,13 +6,11 @@ from typing import List
 
 import pytest
 
-
 sys.path.append(str(Path(__file__).parent))
 
 from framework.core.test_base import ApiTestBase
 from framework.utils.common import logger, get_abs_path
 from framework.utils.data_loader import DataLoader
-
 
 # 尝试从环境变量获取（由 main 函数设置），如果没设置则默认为空，避免 pytest 收集报错
 MODULE_NAME = os.getenv("MODULE_NAME", "")
@@ -81,8 +80,6 @@ class TestAutoRunner(ApiTestBase):
         self.api_normal_use(case_data)
 
 
-from _pytest.runner import TestReport
-
 class TestStatsPlugin:
     # 直接定义类属性，无需 __init__
     total = 0
@@ -122,10 +119,9 @@ if __name__ == "__main__":
     ]
 
     print(f"开始测试模块: {target_module}")
- 
+
     plugin = TestStatsPlugin()
     pytest.main(pytest_args, plugins=[plugin])
-
 
     if plugin.failed == 0:
         status = 'SUCCESS'
@@ -133,11 +129,12 @@ if __name__ == "__main__":
         status = 'FAILURE'
 
     res = {
-            "test_case_status": status,
-            "test_case_type": 'smoke',
-            "test_case_total_num": plugin.total,
-            "test_case_success_num": plugin.passed,
-            "test_case_fail_num": plugin.failed   
+        "test_case_status": status,
+        "test_case_type": 'smoke',
+        "test_case_total_num": plugin.total,
+        "test_case_success_num": plugin.passed,
+        "test_case_fail_num": plugin.failed
     }
-    
-    print(res)
+
+    # print(res)
+    print(json.dumps(res, ensure_ascii=False))
