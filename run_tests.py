@@ -5,14 +5,14 @@ from typing import List
 
 import pytest
 
-# 确保能找到 framework
+
 sys.path.append(str(Path(__file__).parent))
 
 from framework.core.test_base import ApiTestBase
 from framework.utils.common import logger, get_abs_path
 from framework.utils.data_loader import DataLoader
 
-# --- 新增：在模块级别获取模块名和用例 ---
+
 # 尝试从环境变量获取（由 main 函数设置），如果没设置则默认为空，避免 pytest 收集报错
 MODULE_NAME = os.getenv("MODULE_NAME", "")
 
@@ -81,6 +81,26 @@ class TestAutoRunner(ApiTestBase):
         self.api_normal_use(case_data)
 
 
+from _pytest.runner import TestReport
+
+class TestStatsPlugin:
+    # 直接定义类属性，无需 __init__
+    total = 0
+    passed = 0
+    failed = 0
+    skipped = 0
+
+    def pytest_runtest_logreport(self, report):
+        if report.when == "call":
+            self.total += 1
+            if report.passed:
+                self.passed += 1
+            elif report.failed:
+                self.failed += 1
+            elif report.skipped:
+                self.skipped += 1
+
+
 if __name__ == "__main__":
     # 命令行入口
     if len(sys.argv) < 2:
@@ -98,9 +118,26 @@ if __name__ == "__main__":
     pytest_args = [
         "-v",
         "-s",
-        __file__,  # 运行当前文件
-        f"--html=report_{target_module}.html"
+        __file__  # 运行当前文件
     ]
 
     print(f"开始测试模块: {target_module}")
-    pytest.main(pytest_args)
+ 
+    plugin = TestStatsPlugin()
+    pytest.main(pytest_args, plugins=[plugin])
+
+
+    if plugin.failed == 0:
+        status = 'SUCCESS'
+    else:
+        status = 'FAILURE'
+
+    res = {
+            "test_case_status": status,
+            "test_case_type": 'smoke',
+            "test_case_total_num": plugin.total,
+            "test_case_success_num": plugin.passed,
+            "test_case_fail_num": plugin.failed   
+    }
+    
+    print(res)
