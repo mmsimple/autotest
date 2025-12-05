@@ -44,6 +44,8 @@ CASE_FILES = get_case_files()
 class TestAutoRunner(ApiTestBase):
     """自动测试执行器"""
 
+
+
     @classmethod
     def setup_class(cls):
         """类初始化：只负责加载配置和初始化客户端"""
@@ -77,7 +79,17 @@ class TestAutoRunner(ApiTestBase):
             self._init_api_client()  # 双重保险
 
         case_data = DataLoader.load_yaml(str(case_file))
-        self.api_normal_use(case_data)
+
+        if isinstance(case_data, list):
+            for index, single_case in enumerate(case_data, 1):
+                logger.info(f"\n----- 执行第 {index} 条用例 -----")
+                print('case_data', single_case)
+                self.api_normal_use(single_case)
+        # 否则按单条用例处理
+        else:
+            self.api_normal_use(case_data)
+
+        # self.api_normal_use(case_data)
 
 
 class TestStatsPlugin:

@@ -32,6 +32,7 @@ class DataLoader:
         try:
             with open(file_path, "r", encoding="utf-8") as f:
                 data = yaml.safe_load(f)
+                print('case_data', data)
             logger.info(f"成功加载YAML文件：{file_path}")
             return data or {}
         except Exception as e:

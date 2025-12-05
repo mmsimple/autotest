@@ -80,8 +80,6 @@ class ApiClient:
                 raise ValueError("GraphQL请求缺少必填字段：query")
         else:
             request_json = json_data
-        
-        logger.info(f"格式：{type(json_data)}")
 
         # 打印请求日志（更新为final_params）
         logger.info(f"\n【请求】{method} {full_url}")

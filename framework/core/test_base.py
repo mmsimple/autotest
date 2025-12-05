@@ -21,6 +21,7 @@ class ApiTestBase:
     auth_info: Dict[str, Any] = {}
     api_client: ApiClient = None
     db_adapter: Optional[DatabaseAdapter] = None
+    extracted_vars: Dict[str, Any] = {}
     
     @classmethod
     def setup_class(cls):
@@ -186,6 +187,8 @@ class ApiTestBase:
             data=request_config.get("data"),  # 表单请求体
             headers=request_config.get("headers")
         )
+
+        expected_config
         
         # 3. 验证接口是否正常使用
         self.assert_api(

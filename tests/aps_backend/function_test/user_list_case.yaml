@@ -1,40 +1,101 @@
-# tests/module1/function_test/user_list_case.yaml
-description: "查询用户列表接口测试（验证能否正常使用）"
-type: "rest"  # 普通API，固定为rest
-request:
-  method: "POST"  # 请求方法（GET/POST/PUT/DELETE）
-  url_path: "/api/v2/ideas/mrp/calc"  # 接口相对路径（拼接后完整URL：http://192.168.1.100:8080/api/users）
-  json_data: |
-    {
-        "saleDemandSelectorExpression": {
-            "sortExpressions": [
-                {
-                    "sortExpression": "deliveryDate",
-                    "sortType": "asc"
-                }
-            ]
-        },
-        "inventorySelectorExpression": {
-            "sortExpressions": [
-                {
-                    "sortExpression": "supplyType",
-                    "sortType": "asc",
-                    "valueMapping": {
-                        "inventory": 1,
-                        "arrival_plan": 2
+- description: "查询用户列表接口测试（验证能否正常使用）"
+  type: "rest"  # 普通API，固定为rest
+  request:
+    method: "POST"  # 请求方法（GET/POST/PUT/DELETE）
+    url_path: "/api/v2/ideas/mrp/calc"  # 接口相对路径（拼接后完整URL：http://192.168.1.100:8080/api/users）
+    json_data: |
+        {
+            "saleDemandSelectorExpression": {
+                "sortExpressions": [
+                    {
+                        "sortExpression": "deliveryDate",
+                        "sortType": "asc"
                     }
+                ]
+            },
+            "inventorySelectorExpression": {
+                "sortExpressions": [
+                    {
+                        "sortExpression": "supplyType",
+                        "sortType": "asc",
+                        "valueMapping": {
+                            "inventory": 1,
+                            "arrival_plan": 2
+                        }
+                    }
+                ]
+            }
+        }
+    headers:  # 额外请求头（可选，覆盖全局）
+        scenarioId: "34183"
+  # 关联对比文件（验证响应是否符合预期，可选但推荐）
+  expected:
+    status_code: 200
+    data:
+        code: 200
+        message: "成功"
+        data: null
+  compare:
+    ignore_fields: ["timestamp", "traceId"] 
+- description: "查询用户列表接口测试（验证能否正常使用）"
+  type: "rest"  # 普通API，固定为rest
+  request:
+    method: "POST"  # 请求方法（GET/POST/PUT/DELETE）
+    url_path: "/api/v2/ideas/ap/plan/binding/binding-by-config"  # 接口相对路径（拼接后完整URL：http://192.168.1.100:8080/api/users）
+    json_data: |
+        {
+            "filePath":"files/binding_test3.zip",
+            "datasetNames": ["transport"],
+            "bindingConfigs": [
+                {
+                "demandListSelector": {
+                    "filterExpression": "true",
+                    "sortExpressions": [
+                    {
+                        "sortType": "asc",
+                        "sortExpression": "data[data]"
+                    }
+                    ]
+                },
+                "supplyListSelector": {
+                    "filterExpression": "true",
+                    "sortExpressions": [
+                    {
+                        "sortType": "asc",
+                        "sortExpression": "data[date]"
+                    }
+                    ]
+                },
+                "bindingRules": [
+                    {
+                    "bindExpression": "#demand.data[product_code] == #supply.data[product_code]",
+                    "priority": 1,
+                    "scoringRules": [
+                        {
+                        "datasetName": "transport",
+                        "scoreExpression": "transportation_cost",
+                        "putKey": "transportation_time",
+                        "filterExpression": "#item[destination] == #demand.data[province_city] && #item[place_of_departure] == #supply.data[province_city]"
+                        }
+                    ]
+                    }
+                ]
                 }
             ]
+        
         }
-    }
-  headers:  # 额外请求头（可选，覆盖全局）
-    scenarioId: "34183"
-# 关联对比文件（验证响应是否符合预期，可选但推荐）
-expected:
-  status_code: 200
-  data:
-    code: 200
-    message: "成功"
-    data: null
-compare:
-  ignore_fields: ["timestamp", "traceId"] 
+    headers:  # 额外请求头（可选，覆盖全局）
+        scenarioId: "32286"
+  # 关联对比文件（验证响应是否符合预期，可选但推荐）
+  expected:
+    status_code: 200
+    data: |
+        {
+            "message": "成功",
+            "code": 200,
+            "data": "files/2025/12/05/20251205110906687_binding_result.zip",
+            "timestamp": 1764904147883,
+            "traceId": "15c6d7bc0bf74766996a79f1b0bed149"
+        } 
+  compare:
+    ignore_fields: ["timestamp", "traceId", "data"] 
