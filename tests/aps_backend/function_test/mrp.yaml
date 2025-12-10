@@ -1,0 +1,39 @@
+- description: "mrp计算"
+  type: "rest"  # 普通API，固定为rest
+  request:
+    method: "POST"  # 请求方法（GET/POST/PUT/DELETE）
+    url_path: "/api/v2/ideas/mrp/calc"  # 接口相对路径（拼接后完整URL：http://192.168.1.100:8080/api/users）
+    json_data: |
+        {
+            "saleDemandSelectorExpression": {
+                "sortExpressions": [
+                    {
+                        "sortExpression": "deliveryDate",
+                        "sortType": "asc"
+                    }
+                ]
+            },
+            "inventorySelectorExpression": {
+                "sortExpressions": [
+                    {
+                        "sortExpression": "supplyType",
+                        "sortType": "asc",
+                        "valueMapping": {
+                            "inventory": 1,
+                            "arrival_plan": 2
+                        }
+                    }
+                ]
+            }
+        }
+    headers:  # 额外请求头（可选，覆盖全局）
+        scenarioId: "34183"
+  # 关联对比文件（验证响应是否符合预期，可选但推荐）
+  expected:
+    status_code: 200
+    data:
+        code: 200
+        message: "成功"
+        data: null
+  compare:
+    ignore_fields: ["timestamp", "traceId"] 
