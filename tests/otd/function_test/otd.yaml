@@ -1,0 +1,112 @@
+- description: "用户登录接口"
+  type: "rest"  # 普通API，固定为rest
+  request:
+    method: "POST"  # 请求方法（GET/POST/PUT/DELETE）
+    url_path: "/pamirs/user"  # 登录接口相对路径
+    graphql:
+      query: |
+        mutation {
+          pamirsUserTransientMutation {
+            login(
+              user: {login: "admin", password: "Pocadmin~888", picCode: ""}
+            ) {
+              redirect {
+                id
+              }
+              broken
+              errorMsg
+              errorCode
+              errorField
+            }
+          }
+        }
+
+  # 关联对比文件（验证响应是否符合预期，可选但推荐）
+  expected:
+    status_code: 200
+
+- description: "OTD执行"
+  type: "rest"  # 普通API，固定为rest
+  request:
+    method: "POST"  # 请求方法（GET/POST/PUT/DELETE）
+    url_path: "/pamirs/DmOtd"  # 接口相对路径（拼接后完整URL：http://192.168.1.100:8080/api/users）
+    graphql:
+      query: |
+        mutation {
+          oTDDocumentMutation {
+            executeOnce(
+              data: {code: "testLmm2", name: "testLmm2", enable: true, businessEntity: {entityCode: "otdStatusTestLmm_oinone_biz_dev", remark: "otdStatusTestLmm_oinone_biz_dev", id: 834496649375279154, applicationCode: "dm_tool_platform"}, primaryKeyFieldCode: "id", businessEntityField: {code: "id", entityCode: "otdStatusTestLmm_oinone_biz_dev", remark: "自增主键ID", id: 834496649375279155, applicationCode: "dm_tool_platform"}, whereRSql: "orderType==\"#商务单#\"", createDate: "2026-01-26 16:02:21", writeDate: "2026-01-27 15:09:28", id: 837450672047022605, entityCode: "otdStatusTestLmm_oinone_biz_dev", applicationCode: "dm_tool_platform"}
+            ) {
+              code
+              name
+              enable
+              businessEntity {
+                entityCode
+                remark
+                id
+                applicationCode
+              }
+              primaryKeyFieldCode
+              businessEntityField {
+                code
+                entityCode
+                remark
+                id
+                applicationCode
+              }
+              whereRSql
+              createDate
+              writeDate
+              id
+              entityCode
+              applicationCode
+            }
+          }
+        }
+      variables:
+        path: "/dm_otd/uiMenubdf07a751b87452b95d2a7366694a553/ACTION#otd.OTDDocument#executeOnce"
+  # 关联对比文件（验证响应是否符合预期，可选但推荐）
+  expected:
+    status_code: 200
+  compare:
+    ignore_fields: ["timestamp", "traceId"] 
+
+- description: "OTD状态预览查询"
+  type: "rest"  # 普通API，固定为rest
+  request:
+    method: "POST"  # 请求方法（GET/POST/PUT/DELETE）
+    url_path: "/pamirs/DmOtd?scene=uiView730a2e41110c452aa5b38956e5c4b5ee"  # 接口相对路径
+    graphql:
+      query: |
+        query {
+          oTDDocumentStatusPreviewQuery {
+            queryOne(query: {documentCode: "testLmm2"}) {
+              documentCode
+              dataList
+              draftCode
+            }
+          }
+        }
+      variables:
+        path: "/dm_otd/uiMenubdf07a751b87452b95d2a7366694a553/ACTION#otd.OTDDocument#uiView730a2e41110c452aa5b38956e5c4b5ee"
+  # 关联对比文件（验证响应是否符合预期，可选但推荐）
+  expected:
+    status_code: 200
+  compare:
+    ignore_fields: ["timestamp", "traceId"] 
+  # SQL验证：查询数据库并与API响应对比
+  sql_validation:
+    # 执行SQL查询，获取数据库中的OTD状态数据
+    query: "SELECT to_status, COUNT(*) AS qty FROM t_otd_document_data_log WHERE document_code = 'testLmm2' GROUP BY to_status ORDER BY to_status"
+    # 验证规则
+    validation_rules:
+      - field: "dataList"
+        operator: "equals"
+        expected: "*"
+        # dataList对比配置
+        api_key_field: "status"
+        api_value_field: "qty"
+        db_key_field: "to_status"
+        db_value_field: "qty"
+        # API响应中dataList的路径
+        api_path: "data.oTDDocumentStatusPreviewQuery.queryOne.dataList"

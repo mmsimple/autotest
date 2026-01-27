@@ -1,0 +1,12 @@
+# 获取产品列表的GraphQL查询
+query GetProducts($category: String!, $priceGreaterThan: Float) {
+  products(category: $category, priceGreaterThan: $priceGreaterThan) {
+    id
+    name
+    price
+    category
+    description
+    createdAt
+    updatedAt
+  }
+}

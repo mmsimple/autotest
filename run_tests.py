@@ -48,7 +48,7 @@ class TestAutoRunner(ApiTestBase):
 
     @classmethod
     def setup_class(cls):
-        """类初始化：只负责加载配置和初始化客户端"""
+        """类初始化：加载配置、初始化客户端和数据库"""
         # 注意：这里重新获取一遍路径是为了初始化 cls.config 等属性
         cls.module_name = os.getenv("MODULE_NAME", "")
         if not cls.module_name:
@@ -61,6 +61,24 @@ class TestAutoRunner(ApiTestBase):
         cls._load_module_config()
         # 初始化 API 客户端
         cls._init_api_client()
+        # 初始化数据库（如需）
+        db_config = cls.config.get("database")
+        if db_config:
+            try:
+                from framework.utils.db_adapter import DatabaseAdapter
+                cls.db_adapter = DatabaseAdapter(db_config)
+                
+                # 执行初始化SQL文件（如果存在）
+                # 统一使用init_test_data.sql作为初始化SQL文件名称
+                init_sql_path = os.path.join(cls.module_path, "test_data", "sql", "init_test_data.sql")
+                if os.path.exists(init_sql_path):
+                    logger.info(f"执行初始化SQL文件：{init_sql_path}")
+                    cls.db_adapter.execute_sql_file(init_sql_path)
+                else:
+                    logger.info("未找到初始化SQL文件init_test_data.sql，跳过数据库初始化步骤")
+            except Exception as e:
+                logger.error(f"数据库初始化失败：{str(e)}")
+                raise
 
     @classmethod
     def _load_module_config(cls):
@@ -69,10 +87,24 @@ class TestAutoRunner(ApiTestBase):
         if not os.path.exists(config_path):
             raise FileNotFoundError(f"配置未找到: {config_path}")
         cls.config = DataLoader.load_yaml(config_path)
+        logger.info(f"成功加载配置：{cls.config}")
+
+    @classmethod
+    def _init_api_client(cls):
+        """基于config初始化API客户端"""
+        api_config = cls.config.get("api")
+        if not api_config or not api_config.get("base_url"):
+            raise KeyError("config.yaml中缺少api.base_url配置")
+        
+        from framework.core.api_client import ApiClient
+        cls.api_client = ApiClient(
+            base_url=api_config["base_url"],
+            timeout=api_config.get("timeout", 15)
+        )
 
     # 关键修改：直接使用模块级变量 CASE_FILES
     @pytest.mark.parametrize("case_file", CASE_FILES)
-    def test_run_case(self, case_file: Path):
+    def test_run_case(self, case_file: Path, pytestconfig):
         """执行单个用例文件"""
         logger.info(f"\n===== 执行用例：{case_file.name} =====")
         if not self.api_client:
@@ -84,10 +116,33 @@ class TestAutoRunner(ApiTestBase):
             for index, single_case in enumerate(case_data, 1):
                 logger.info(f"\n----- 执行第 {index} 条用例 -----")
                 print('case_data', single_case)
-                self.api_normal_use(single_case)
+                try:
+                    self.api_normal_use(single_case)
+                    logger.info(f"✓ 第 {index} 条用例执行成功")
+                    # 使用pytestconfig获取插件实例并记录测试结果
+                    if hasattr(pytestconfig, 'yaml_test_case_plugin'):
+                        pytestconfig.yaml_test_case_plugin.record_test_case("passed")
+                except Exception as e:
+                    logger.error(f"✗ 第 {index} 条用例执行失败：{str(e)}")
+                    # 使用pytestconfig获取插件实例并记录测试结果
+                    if hasattr(pytestconfig, 'yaml_test_case_plugin'):
+                        pytestconfig.yaml_test_case_plugin.record_test_case("failed")
+                    # 继续执行后续测试用例
+                    continue
         # 否则按单条用例处理
         else:
-            self.api_normal_use(case_data)
+            try:
+                self.api_normal_use(case_data)
+                logger.info(f"✓ 用例执行成功")
+                # 使用pytestconfig获取插件实例并记录测试结果
+                if hasattr(pytestconfig, 'yaml_test_case_plugin'):
+                    pytestconfig.yaml_test_case_plugin.record_test_case("passed")
+            except Exception as e:
+                logger.error(f"✗ 用例执行失败：{str(e)}")
+                # 使用pytestconfig获取插件实例并记录测试结果
+                if hasattr(pytestconfig, 'yaml_test_case_plugin'):
+                    pytestconfig.yaml_test_case_plugin.record_test_case("failed")
+                raise
 
         # self.api_normal_use(case_data)
 
@@ -108,6 +163,27 @@ class TestStatsPlugin:
                 self.failed += 1
             elif report.skipped:
                 self.skipped += 1
+
+# 新增：YAML测试用例统计插件
+class YAMLTestCasePlugin:
+    def __init__(self):
+        self.total = 0
+        self.passed = 0
+        self.failed = 0
+
+    def pytest_configure(self, config):
+        # 注册一个钩子，用于在测试执行过程中记录YAML测试用例的执行情况
+        config.addinivalue_line("markers", "yaml_test_case")
+        # 将插件实例存储在config对象中，以便在测试中访问
+        config.yaml_test_case_plugin = self
+
+    def record_test_case(self, result):
+        """记录YAML测试用例的执行结果"""
+        self.total += 1
+        if result == "passed":
+            self.passed += 1
+        elif result == "failed":
+            self.failed += 1
 
 
 if __name__ == "__main__":
@@ -133,9 +209,10 @@ if __name__ == "__main__":
     print(f"开始测试模块: {target_module}")
 
     plugin = TestStatsPlugin()
-    pytest.main(pytest_args, plugins=[plugin])
+    yaml_plugin = YAMLTestCasePlugin()
+    pytest.main(pytest_args, plugins=[plugin, yaml_plugin])
 
-    if plugin.failed == 0:
+    if yaml_plugin.failed == 0:
         status = 'SUCCESS'
     else:
         status = 'FAILURE'
@@ -143,10 +220,17 @@ if __name__ == "__main__":
     res = {
         "test_case_status": status,
         "test_case_type": 'smoke',
-        "test_case_total_num": plugin.total,
-        "test_case_success_num": plugin.passed,
-        "test_case_fail_num": plugin.failed
+        "test_case_total_num": yaml_plugin.total,
+        "test_case_success_num": yaml_plugin.passed,
+        "test_case_fail_num": yaml_plugin.failed
     }
+    
+    # 输出YAML测试用例统计结果
+    print(f"\n===== YAML测试用例统计 =====")
+    print(f"总用例数: {yaml_plugin.total}")
+    print(f"成功用例数: {yaml_plugin.passed}")
+    print(f"失败用例数: {yaml_plugin.failed}")
+    print(f"============================\n")
 
     # print(res)
     print(json.dumps(res, ensure_ascii=False))

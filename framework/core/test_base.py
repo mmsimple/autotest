@@ -7,8 +7,13 @@ from utils.data_loader import DataLoader
 from utils.db_adapter import DatabaseAdapter
 from utils.common import logger
 import json
-
-
+import tempfile
+import zipfile
+import os
+import re
+from pathlib import Path
+from filecmp import dircmp
+import requests
 
 class ApiTestBase:
     """API测试基类：所有测试用例继承此类"""
@@ -48,20 +53,27 @@ class ApiTestBase:
         )
         
         # 4. 设置认证头（默认Bearer Token，可自定义）
-        auth_token = cls.auth_info.get("token")
+        # 优先从config.auth中读取token
+        auth_token = cls.config.get("auth", {}).get("token") or cls.auth_info.get("token")
         if auth_token:
             cls.api_client.set_headers({"Authorization": f"Bearer {auth_token}"})
         # 支持账号密码认证（Basic Auth）
-        if cls.auth_info.get("username") and cls.auth_info.get("password"):
+        auth_username = cls.config.get("auth", {}).get("username") or cls.auth_info.get("username")
+        auth_password = cls.config.get("auth", {}).get("password") or cls.auth_info.get("password")
+        if auth_username and auth_password:
             cls.api_client.session.auth = (
-                cls.auth_info["username"],
-                cls.auth_info["password"]
+                auth_username,
+                auth_password
             )
         
         # 5. 初始化数据库（如需）
         db_config = cls.config.get("database")
         if db_config:
-            cls.db_adapter = DatabaseAdapter(db_config)
+            try:
+                cls.db_adapter = DatabaseAdapter(db_config)
+            except Exception as e:
+                logger.error(f"数据库初始化失败：{str(e)}")
+                raise
         
         logger.info(f"===== {cls.__name__} 测试类初始化完成 =====")
     
@@ -134,7 +146,8 @@ class ApiTestBase:
         expected_status_code: int = 200,
         expected_data: Optional[Dict] = None,
         ignore_fields: Optional[List[str]] = None,
-        array_order_insensitive: bool = False
+        array_order_insensitive: bool = False,
+        file_download: Optional[Dict] = None
     ):
         """
         接口响应断言：状态码 + 响应数据对比
@@ -148,53 +161,367 @@ class ApiTestBase:
         assert response.status_code == expected_status_code, \
             f"状态码不匹配：实际{response.status_code}，期望{expected_status_code}"
         
-        # 2. 响应体断言（如未指定则跳过）
-        if not expected_data:
-            logger.info("未指定期望响应体，跳过数据对比")
-            return
-        
         # 3. 解析响应体（支持JSON和文本）
-        try:
-            actual_data = response.json()
-        except:
-            actual_data = response.text
-            logger.warning("响应体不是JSON格式，进行文本对比")
-        
-        # 4. 数据对比
-        DataComparator.compare(
-            actual=actual_data,
-            expected=expected_data,
-            ignore_fields=ignore_fields,
-            array_order_insensitive=array_order_insensitive
-        )
+        if expected_data:
+            try:
+                actual_data = response.json()
+            except:
+                actual_data = response.text
+                logger.warning("响应体不是JSON格式，进行文本对比")
+            
+            # 4. 数据对比
+            DataComparator.compare(
+                actual=actual_data,
+                expected=expected_data,
+                ignore_fields=ignore_fields,
+                array_order_insensitive=array_order_insensitive
+            )
 
-        # tests/test_module1_api.py（修改测试脚本中的请求逻辑）
+        if file_download and file_download.get("enable"):
+            self._handle_file_download(
+                response=response,
+                download_config=file_download
+            )
+
+    def _handle_file_download(self, response: Any, download_config: Dict):
+        """处理ZIP下载、解压及与target文件夹对比"""
+        try:
+            # 1. 解析响应数据（获取filePath等参数）
+            response_json = response.json()
+
+            # 2. 构建下载参数（支持从响应提取变量，如${response.data}）
+            params = {}
+            for key, value in download_config["params"].items():
+                if value.startswith("${response."):
+                    # 提取响应字段（如${response.data} → data字段）
+                    field = value[11:-1]  # 截取"response."后面的内容
+                    file_path = self._get_nested_field(response_json, field)
+                    if 'minio://mas-ideas-atc' in file_path:
+                        file_path = file_path.split('minio://mas-ideas-atc')[1]
+                    params[key] = file_path
+
+                else:
+                    params[key] = value
+            url_path = download_config['url_path'] + '/api/v2/ideas/file_V2/download'
+            # 3. 发送下载请求
+            download_response = requests.post(
+                url=url_path,
+                params=params,
+                headers=download_config.get("headers", {})
+            )
+            assert download_response.status_code == 200, "文件下载失败"
+        
+            # 4. 保存下载的ZIP文件到临时目录
+            with tempfile.TemporaryDirectory() as temp_dir:
+                zip_save_path = os.path.join(temp_dir, params["fileName"])
+                with open(zip_save_path, "wb") as f:
+                    f.write(download_response.content)
+
+                print('temp_dir', temp_dir)
+                # 5. 解压ZIP到临时目录
+                unzip_dir = os.path.join(temp_dir, "unzipped")
+                os.makedirs(unzip_dir, exist_ok=True)
+                with zipfile.ZipFile(zip_save_path, "r") as zf:
+                    zf.extractall(unzip_dir)
+
+                # 6. 与target文件夹对比
+                target_folder = download_config["target_folder"]
+                # 构建target文件夹的绝对路径（基于测试模块路径）
+                actual_target_path = Path(self.module_path) / target_folder
+                assert actual_target_path.exists(), f"目标文件夹不存在：{actual_target_path}"
+
+                # 执行对比
+                self._compare_folders(
+                    actual_dir=unzip_dir,
+                    expected_dir=str(actual_target_path),
+                    ignore_files=download_config.get("ignore_files", []),
+                    ignore_content=download_config.get("ignore_content", [])
+                )
+
+        except Exception as e:
+            raise RuntimeError(f"文件下载/对比失败：{str(e)}")
+
+    # 新增：提取嵌套字段（支持a.b.c格式）
+    def _get_nested_field(self, data: Dict, field_path: str) -> Any:
+        current = data
+        for field in field_path.split("."):
+            current = current.get(field)
+            if current is None:
+                return None
+        return current
+
+
+     # 新增：对比两个文件夹
+    def _compare_folders(self, actual_dir: str, expected_dir: str, ignore_files: List[str], ignore_content: List[str]):
+        """对比文件夹结构和文件内容，支持忽略文件和内容"""
+        dc = dircmp(actual_dir, expected_dir)
+
+        # 检查差异文件和新增/缺失文件
+        diffs = []
+        if dc.left_only:
+            diffs.append(f"实际目录多了文件：{dc.left_only}")
+        if dc.right_only:
+            diffs.append(f"目标目录多了文件：{dc.right_only}")
+        if dc.diff_files:
+            diffs.append(f"文件内容不一致：{dc.diff_files}")
+
+        # 断言是否有差异
+        if diffs:
+            raise AssertionError("文件夹对比失败：\n" + "\n".join(diffs))
+
+        # 递归对比子目录
+        for sub_dc in dc.subdirs.values():
+            self._compare_folders(
+                actual_dir=sub_dc.left,
+                expected_dir=sub_dc.right,
+                ignore_files=ignore_files,
+                ignore_content=ignore_content
+            )
+
+        # 对比文件内容（忽略指定模式）
+        for common_file in dc.common_files:
+            actual_file = os.path.join(actual_dir, common_file)
+            expected_file = os.path.join(expected_dir, common_file)
+
+            # 检查是否需要忽略该文件
+            if self._should_ignore_file(common_file, ignore_files):
+                continue
+
+            # 读取文件内容并忽略指定行
+            actual_content = self._read_file_with_ignore(actual_file, ignore_content)
+            expected_content = self._read_file_with_ignore(expected_file, ignore_content)
+
+            assert actual_content == expected_content, f"文件内容不一致：{common_file}"
+
+    # 新增：判断文件是否需要忽略
+    def _should_ignore_file(self, filename: str, ignore_patterns: List[str]) -> bool:
+        for pattern in ignore_patterns:
+            if re.match(pattern.replace("*", ".*"), filename):
+                return True
+        return False
+
+    # 新增：读取文件并忽略指定内容行
+    def _read_file_with_ignore(self, file_path: str, ignore_patterns: List[str]) -> str:
+        with open(file_path, "r", encoding="utf-8") as f:
+            lines = f.readlines()
+        # 过滤掉需要忽略的行
+        filtered_lines = []
+        for line in lines:
+            if not any(re.search(pattern, line) for pattern in ignore_patterns):
+                filtered_lines.append(line)
+        return "".join(filtered_lines) 
+
     def api_normal_use(self, case_data):
-        """测试普通API能否正常使用（支持JSON格式参数）"""
+        """测试普通API能否正常使用（支持JSON格式参数和SQL操作）"""
         # 1. 加载用例
         request_config = case_data["request"]
         expected_config = case_data["expected"]
         compare_config = case_data.get("compare", {})
+        sql_operations = case_data.get("sql_operations", {})
+        sql_validation = case_data.get("sql_validation", {})
+        csv_import = case_data.get("csv_import", {})
         
-        # 2. 发送API请求（新增params_json和params_file参数传递）
+        # 2. 执行CSV导入（如果有配置）
+        if csv_import and self.db_adapter:
+            file_path = csv_import.get("file_path")
+            table_name = csv_import.get("table_name")
+            if file_path and table_name:
+                # 构建完整的CSV文件路径
+                full_file_path = Path(self.module_path) / file_path
+                logger.info(f"导入CSV数据：{full_file_path} → {table_name}")
+                self.db_adapter.import_csv(str(full_file_path), table_name)
+        
+        # 3. 执行测试前SQL（如果有配置）
+        if sql_operations and self.db_adapter:
+            pre_sql = sql_operations.get("pre_sql")
+            if pre_sql:
+                # 检查是否是SQL文件路径
+                if pre_sql.endswith(".sql"):
+                    # 构建完整的SQL文件路径
+                    sql_file_path = Path(self.module_path) / pre_sql
+                    logger.info(f"执行测试前SQL文件：{sql_file_path}")
+                    self.db_adapter.execute_sql_file(str(sql_file_path))
+                else:
+                    logger.info(f"执行测试前SQL：{pre_sql}")
+                    self.db_adapter.execute_sql(pre_sql)
+        
+        # 4. 准备GraphQL请求（如果有配置）
+        graphql_config = None
+        if request_config.get("graphql"):
+            graphql_config = request_config.get("graphql")
+            # 检查是否是GraphQL文件路径
+            if graphql_config.get("query_file"):
+                # 构建完整的GraphQL文件路径
+                gql_file_path = Path(self.module_path) / graphql_config.get("query_file")
+                logger.info(f"读取GraphQL查询文件：{gql_file_path}")
+                with open(gql_file_path, "r", encoding="utf-8") as f:
+                    graphql_config["query"] = f.read().strip()
+        
+        # 5. 发送API请求（新增params_json和params_file参数传递，支持GraphQL）
         response = self.api_client.send_request(
             method=request_config["method"],
             url_path=request_config["url_path"],
             params=request_config.get("params"),  # 原有格式
             params_json=request_config.get("params_json"),  # 新增：JSON字符串格式
             params_file=request_config.get("params_file"),  # 新增：JSON文件格式
-            json_data=json.loads(request_config.get("json_data")),  # POST/PUT的JSON请求体
+            json_data=json.loads(request_config.get("json_data")) if request_config.get("json_data") else None,  # POST/PUT的JSON请求体
             data=request_config.get("data"),  # 表单请求体
-            headers=request_config.get("headers")
+            headers=request_config.get("headers"),
+            graphql=graphql_config  # 新增：GraphQL请求配置
         )
 
-        expected_config
-        
-        # 3. 验证接口是否正常使用
+        # 5. 验证接口是否正常使用
         self.assert_api(
             response=response,
             expected_status_code=expected_config["status_code"],
             expected_data=expected_config.get("data"),
             ignore_fields=compare_config.get("ignore_fields", []),
-            array_order_insensitive=compare_config.get("array_order_insensitive", False)
+            array_order_insensitive=compare_config.get("array_order_insensitive", False),
+            file_download=case_data.get("file_download") 
         )
+        
+        # 6. 执行SQL验证（如果有配置）
+        if sql_validation and self.db_adapter:
+            query = sql_validation.get("query")
+            validation_rules = sql_validation.get("validation_rules", [])
+            if query and validation_rules:
+                logger.info(f"执行SQL验证：{query}")
+                result = self.db_adapter.execute_sql(query)
+                
+                # 验证查询结果
+                if result:
+                    # 检查是否需要对比dataList数组
+                    dataList_validation = False
+                    for rule in validation_rules:
+                        if rule.get("field") == "dataList":
+                            dataList_validation = True
+                            break
+                    
+                    if dataList_validation:
+                        # 解析API响应中的dataList字段
+                        try:
+                            actual_data = response.json()
+                            
+                            # 获取验证规则中的配置
+                            dataList_config = None
+                            for rule in validation_rules:
+                                if rule.get("field") == "dataList":
+                                    dataList_config = rule
+                                    break
+                            
+                            if not dataList_config:
+                                raise AssertionError("dataList验证规则配置不完整")
+                            
+                            # 获取配置参数
+                            api_path = dataList_config.get("api_path", "data.oTDDocumentStatusPreviewQuery.queryOne.dataList")
+                            api_key_field = dataList_config.get("api_key_field", "status")
+                            api_value_field = dataList_config.get("api_value_field", "qty")
+                            db_key_field = dataList_config.get("db_key_field", "to_status")
+                            db_value_field = dataList_config.get("db_value_field", "qty")
+                            
+                            # 解析API路径获取dataList
+                            api_data = actual_data
+                            for path_part in api_path.split("."):
+                                if isinstance(api_data, dict):
+                                    api_data = api_data.get(path_part)
+                                else:
+                                    api_data = None
+                                    break
+                            
+                            dataList_str = api_data
+                            
+                            if dataList_str:
+                                # 检查dataList_str是否已经是列表
+                                if isinstance(dataList_str, list):
+                                    api_dataList = dataList_str
+                                else:
+                                    api_dataList = json.loads(dataList_str)
+                                logger.info(f"解析API dataList：共{len(api_dataList)}个元素")
+                                logger.info(f"数据库查询结果：共{len(result)}条记录")
+                                logger.info(f"对比配置：API(key={api_key_field}, value={api_value_field}), DB(key={db_key_field}, value={db_value_field})")
+                                
+                                # 创建API数据字典
+                                api_dict = {}
+                                for item in api_dataList:
+                                    key = item.get(api_key_field)
+                                    value = item.get(api_value_field)
+                                    if key is not None and value is not None:
+                                        try:
+                                            api_dict[key] = int(value)
+                                        except (ValueError, TypeError):
+                                            api_dict[key] = value
+                                logger.info(f"API数据字典：{api_dict}")
+                                
+                                # 创建数据库数据字典
+                                db_dict = {}
+                                for item in result:
+                                    key = item.get(db_key_field)
+                                    value = item.get(db_value_field)
+                                    if key is not None and value is not None:
+                                        db_dict[key] = value
+                                logger.info(f"数据库数据字典：{db_dict}")
+                                
+                                # 对比数据
+                                all_passed = True
+                                for key, api_value in api_dict.items():
+                                    if key in db_dict:
+                                        db_value = db_dict[key]
+                                        logger.info(f"对比{key}：API={api_value}, DB={db_value}")
+                                        if api_value != db_value:
+                                            logger.error(f"{key}的值不一致：API={api_value}, DB={db_value}")
+                                            all_passed = False
+                                    else:
+                                        logger.error(f"数据库中未找到{key}的记录")
+                                        all_passed = False
+                                
+                                # 检查数据库中是否有API中不存在的记录
+                                for key in db_dict:
+                                    if key not in api_dict:
+                                        logger.error(f"API中未找到{key}的记录")
+                                        all_passed = False
+                                
+                                if not all_passed:
+                                    raise AssertionError("dataList与数据库数据对比失败")
+                                
+                                logger.info("✓ dataList与数据库数据对比通过")
+                            else:
+                                logger.error(f"API响应中未找到dataList字段：{api_path}")
+                                raise AssertionError(f"API响应中未找到dataList字段：{api_path}")
+                        except Exception as e:
+                            logger.error(f"解析dataList失败：{str(e)}")
+                            raise RuntimeError(f"解析dataList失败：{str(e)}")
+                    else:
+                        # 原有逻辑：验证单个字段
+                        for rule in validation_rules:
+                            field = rule.get("field")
+                            operator = rule.get("operator", "equals")
+                            expected = rule.get("expected")
+                            
+                            if field in result[0]:
+                                actual = result[0][field]
+                                if operator == "equals":
+                                    assert actual == expected, f"字段 {field} 验证失败：实际值 {actual}，期望值 {expected}"
+                                elif operator == "contains":
+                                    assert expected in actual, f"字段 {field} 验证失败：实际值 {actual} 不包含期望值 {expected}"
+                                elif operator == "greater_than":
+                                    assert actual > expected, f"字段 {field} 验证失败：实际值 {actual} 不大于期望值 {expected}"
+                                elif operator == "less_than":
+                                    assert actual < expected, f"字段 {field} 验证失败：实际值 {actual} 不小于期望值 {expected}"
+                                logger.info(f"✓ 字段 {field} 验证通过：{actual} {operator} {expected}")
+                else:
+                    logger.error("SQL验证查询未返回结果")
+                    raise AssertionError("SQL验证查询未返回结果")
+        
+        # 7. 执行测试后SQL（如果有配置）
+        if sql_operations and self.db_adapter:
+            post_sql = sql_operations.get("post_sql")
+            if post_sql:
+                # 检查是否是SQL文件路径
+                if post_sql.endswith(".sql"):
+                    # 构建完整的SQL文件路径
+                    sql_file_path = Path(self.module_path) / post_sql
+                    logger.info(f"执行测试后SQL文件：{sql_file_path}")
+                    self.db_adapter.execute_sql_file(str(sql_file_path))
+                else:
+                    logger.info(f"执行测试后SQL：{post_sql}")
+                    self.db_adapter.execute_sql(post_sql)

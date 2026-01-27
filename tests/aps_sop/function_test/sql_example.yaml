@@ -1,0 +1,155 @@
+- description: "SQL操作示例 - 查询产品列表"
+  type: "rest"
+  request:
+    method: "GET"
+    url_path: "/api/sop/products"
+  expected:
+    status_code: 200
+    data:
+      code: 200
+      message: "成功"
+  compare:
+    ignore_fields: ["timestamp", "traceId"]
+  # SQL操作配置
+  sql_operations:
+    # 测试前执行的SQL
+    pre_sql: |
+      SELECT * FROM test_products WHERE category = '电子产品'
+    # 测试后执行的SQL
+    post_sql: |
+      UPDATE test_products SET price = price * 1.1 WHERE category = '电子产品'
+
+- description: "SQL操作示例 - 使用SQL文件执行长查询"
+  type: "rest"
+  request:
+    method: "GET"
+    url_path: "/api/sop/products/stats"
+  expected:
+    status_code: 200
+    data:
+      code: 200
+      message: "成功"
+  compare:
+    ignore_fields: ["timestamp", "traceId"]
+  # SQL操作配置（使用SQL文件）
+  sql_operations:
+    # 测试前执行SQL文件（长查询）
+    pre_sql: "test_data/sql/long_query_example.sql"
+    # 测试后执行SQL文件
+    post_sql: "test_data/sql/clean_test_data.sql"
+
+# GraphQL示例
+- description: "GraphQL示例 - 直接在YAML中编写查询"
+  type: "rest"
+  request:
+    method: "POST"
+    url_path: "/api/graphql"  # GraphQL接口地址
+    graphql:
+      query: |
+        query GetProducts($category: String!) {
+          products(category: $category) {
+            id
+            name
+            price
+            category
+          }
+        }
+      variables:
+        category: "电子产品"
+  expected:
+    status_code: 200
+  compare:
+    ignore_fields: ["timestamp", "traceId"]
+
+- description: "GraphQL示例 - 从文件读取查询"
+  type: "rest"
+  request:
+    method: "POST"
+    url_path: "/api/graphql"  # GraphQL接口地址
+    graphql:
+      query_file: "test_data/graphql/get_products.gql"  # GraphQL文件路径
+      variables:
+        category: "电子产品"
+        priceGreaterThan: 100.0
+  expected:
+    status_code: 200
+  compare:
+    ignore_fields: ["timestamp", "traceId"]
+
+- description: "GraphQL示例 - 执行变更操作"
+  type: "rest"
+  request:
+    method: "POST"
+    url_path: "/api/graphql"  # GraphQL接口地址
+    graphql:
+      query_file: "test_data/graphql/create_product.gql"  # GraphQL文件路径
+      variables:
+        input:
+          name: "新产品"
+          price: 500.0
+          category: "电子产品"
+          description: "这是一个新的电子产品"
+  expected:
+    status_code: 200
+  compare:
+    ignore_fields: ["timestamp", "traceId"]
+  sql_validation:
+    query: "SELECT COUNT(*) as count FROM test_products WHERE name = '新产品'"
+    validation_rules:
+      - field: "count"
+        operator: "equals"
+        expected: 1
+
+- description: "SQL操作示例 - 验证API响应与数据库数据一致"
+  type: "rest"
+  request:
+    method: "GET"
+    url_path: "/api/sop/products/1"
+  expected:
+    status_code: 200
+    data:
+      code: 200
+      message: "成功"
+  compare:
+    ignore_fields: ["timestamp", "traceId"]
+  # SQL验证配置
+  sql_validation:
+    # 执行SQL查询
+    query: "SELECT name, price FROM test_products WHERE id = 1"
+    # 验证规则
+    validation_rules:
+      - field: "name"
+        operator: "equals"
+        expected: "产品A"
+      - field: "price"
+        operator: "equals"
+        expected: 100.00
+
+- description: "SQL操作示例 - 导入CSV数据并验证"
+  type: "rest"
+  request:
+    method: "POST"
+    url_path: "/api/sop/products/import"
+    json_data: |
+      {
+          "filePath": "test_products.csv"
+      }
+  expected:
+    status_code: 200
+    data:
+      code: 200
+      message: "导入成功"
+      importedCount: 2
+  compare:
+    ignore_fields: ["timestamp", "traceId"]
+  # CSV导入配置
+  csv_import:
+    file_path: "test_data/csv/test_products.csv"
+    table_name: "test_products_import"
+  # 验证导入结果
+  sql_validation:
+    query: "SELECT COUNT(*) as total FROM test_products_import"
+    validation_rules:
+      - field: "total"
+        operator: "equals"
+        expected: 2

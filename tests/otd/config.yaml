@@ -1,0 +1,15 @@
+api:
+  base_url: "http://10.0.0.229:30191"  # 示例：IP+端口+接口前缀
+  timeout: 15  # 接口超时时间（秒）
+
+# 数据库配置（根据实际需要选择一种启用）
+
+# MySQL数据库配置示例
+database:
+  type: mysql
+  host: 10.0.0.229  # 数据库服务器地址
+  port: 32003  # MySQL默认端口
+  user: oinone_backend  # 数据库用户名
+  password: g9nsC)Hz  # 数据库密码
+  db_name: otd_biz_dev  # 数据库名称
+  charset: utf8mb4  # 字符集

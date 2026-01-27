@@ -1,31 +1,11 @@
 import requests
 
 
-url = "http://10.0.0.229:30986/ideas-ap-service/api/v2/ideas/mrp/calc"
+url = "http://10.0.0.112:30901/ideas-ap-service/api/v2/ideas/file_V2/download"
 headers = {"Content-Type": "application/json", 'scenarioId': '34183'}
-json_data = {
-    "saleDemandSelectorExpression": {
-        "sortExpressions": [
-            {
-                "sortExpression": "deliveryDate",
-                "sortType": "asc"
-            }
-        ]
-    },
-    "inventorySelectorExpression": {
-        "sortExpressions": [
-            {
-                "sortExpression": "supplyType",
-                "sortType": "asc",
-                "valueMapping": {
-                    "inventory": 1,
-                    "arrival_plan": 2
-                }
-            }
-        ]
-    }
-}
 
-res = requests.post(url, headers=headers, json=json_data)
+params = {'filePath': '/files/aps/2025/12/23/result/1766473581767.zip', 'fileName': 'test.zip'}
 
-print(res.json())
+res = requests.post(url, headers=headers, params=params)
+
+print(res)       

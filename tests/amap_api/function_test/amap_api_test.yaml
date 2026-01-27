@@ -1,0 +1,70 @@
+# 高德地图API测试套件
+# 测试国内稳定的高德地图API服务
+
+# 测试配置说明：
+# - 需要在config.yaml中配置高德地图API的base_url和认证信息（API key）
+# - 需要配置数据库连接信息（用于验证数据一致性）
+
+- description: "高德地图API测试 - 地理编码（地址转坐标）"
+  type: "rest"
+  request:
+    method: "GET"
+    url_path: "/v3/geocode/geo"
+    params:
+      address: "北京市朝阳区望京SOHO"
+      key: "${{auth.key}}"
+  expected:
+    status_code: 200
+    data:
+      status: "1"
+      info: "OK"
+  compare:
+    ignore_fields: ["infocode", "count", "geocodes"]
+
+- description: "高德地图API测试 - 逆地理编码（坐标转地址）"
+  type: "rest"
+  request:
+    method: "GET"
+    url_path: "/v3/geocode/regeo"
+    params:
+      location: "116.481485,39.990464"
+      key: "${{auth.key}}"
+  expected:
+    status_code: 200
+    data:
+      status: "1"
+      info: "OK"
+  compare:
+    ignore_fields: ["infocode", "regeocode"]
+
+- description: "高德地图API测试 - IP定位"
+  type: "rest"
+  request:
+    method: "GET"
+    url_path: "/v3/ip"
+    params:
+      ip: "114.114.114.114"
+      key: "${{auth.key}}"
+  expected:
+    status_code: 200
+    data:
+      status: "1"
+      info: "OK"
+  compare:
+    ignore_fields: ["infocode", "province", "city", "adcode", "rectangle"]
+
+- description: "高德地图API测试 - 天气查询"
+  type: "rest"
+  request:
+    method: "GET"
+    url_path: "/v3/weather/weatherInfo"
+    params:
+      city: "110000"
+      key: "${{auth.key}}"
+  expected:
+    status_code: 200
+    data:
+      status: "1"
+      info: "OK"
+  compare:
+    ignore_fields: ["infocode", "count", "lives"]

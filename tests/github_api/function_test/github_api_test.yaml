@@ -1,0 +1,177 @@
+# GitHub API测试套件
+# 展示如何使用当前架构测试市面上的软件
+
+# 测试配置说明：
+# - 需要在config.yaml中配置GitHub API的base_url和认证信息
+# - 需要配置数据库连接信息（用于验证数据一致性）
+
+- description: "GitHub API测试 - 获取用户信息"
+  type: "rest"
+  request:
+    method: "GET"
+    url_path: "/users/octocat"  # GitHub官方示例用户
+  expected:
+    status_code: 200
+    data:
+      login: "octocat"
+      id: 583231
+      type: "User"
+  compare:
+    ignore_fields: ["created_at", "updated_at", "avatar_url", "gravatar_id", "url", "html_url", "followers_url", "following_url", "gists_url", "starred_url", "subscriptions_url", "organizations_url", "repos_url", "events_url", "received_events_url", "site_admin"]
+  # SQL操作：将用户信息存储到数据库
+  sql_operations:
+    post_sql: |
+      INSERT IGNORE INTO github_users (id, login, type, name, company, blog, location, email, bio, public_repos, public_gists, followers, following) 
+      VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+      ON DUPLICATE KEY UPDATE 
+      login = VALUES(login), type = VALUES(type), name = VALUES(name), company = VALUES(company), 
+      blog = VALUES(blog), location = VALUES(location), email = VALUES(email), bio = VALUES(bio), 
+      public_repos = VALUES(public_repos), public_gists = VALUES(public_gists), 
+      followers = VALUES(followers), following = VALUES(following)
+
+- description: "GitHub API测试 - 获取用户仓库列表"
+  type: "rest"
+  request:
+    method: "GET"
+    url_path: "/users/octocat/repos"
+    params:
+      per_page: 5
+      sort: "updated"
+  expected:
+    status_code: 200
+  compare:
+    ignore_fields: ["created_at", "updated_at", "id", "node_id", "name", "full_name", "private", "owner", "html_url", "description", "fork", "url", "archive_url", "assignees_url", "blobs_url", "branches_url", "collaborators_url", "comments_url", "commits_url", "compare_url", "contents_url", "contributors_url", "deployments_url", "downloads_url", "events_url", "forks_url", "git_commits_url", "git_refs_url", "git_tags_url", "git_url", "issue_comment_url", "issue_events_url", "issues_url", "keys_url", "labels_url", "languages_url", "merges_url", "milestones_url", "notifications_url", "pulls_url", "releases_url", "ssh_url", "stargazers_url", "statuses_url", "subscribers_url", "subscription_url", "tags_url", "teams_url", "trees_url", "clone_url", "mirror_url", "hooks_url", "svn_url", "homepage", "size", "stargazers_count", "watchers_count", "language", "has_issues", "has_projects", "has_wiki", "has_pages", "has_downloads", "archived", "disabled", "open_issues_count", "license", "forks_count", "open_issues", "watchers", "default_branch"]
+  # SQL操作：将仓库信息存储到数据库
+  sql_operations:
+    post_sql: |
+      CREATE TABLE IF NOT EXISTS github_repos (
+        id INT PRIMARY KEY,
+        name VARCHAR(100),
+        full_name VARCHAR(200),
+        owner_login VARCHAR(100),
+        description TEXT,
+        html_url VARCHAR(200),
+        stargazers_count INT,
+        forks_count INT,
+        created_at TIMESTAMP,
+        updated_at TIMESTAMP
+      );
+
+- description: "GitHub API测试 - 获取仓库详情"
+  type: "rest"
+  request:
+    method: "GET"
+    url_path: "/repos/octocat/Hello-World"
+  expected:
+    status_code: 200
+    data:
+      name: "Hello-World"
+      full_name: "octocat/Hello-World"
+      private: false
+      owner:
+        login: "octocat"
+        id: 583231
+  compare:
+    ignore_fields: ["created_at", "updated_at", "id", "node_id", "description", "fork", "url", "archive_url", "assignees_url", "blobs_url", "branches_url", "collaborators_url", "comments_url", "commits_url", "compare_url", "contents_url", "contributors_url", "deployments_url", "downloads_url", "events_url", "forks_url", "git_commits_url", "git_refs_url", "git_tags_url", "git_url", "issue_comment_url", "issue_events_url", "issues_url", "keys_url", "labels_url", "languages_url", "merges_url", "milestones_url", "notifications_url", "pulls_url", "releases_url", "ssh_url", "stargazers_url", "statuses_url", "subscribers_url", "subscription_url", "tags_url", "teams_url", "trees_url", "clone_url", "mirror_url", "hooks_url", "svn_url", "homepage", "size", "stargazers_count", "watchers_count", "language", "has_issues", "has_projects", "has_wiki", "has_pages", "has_downloads", "archived", "disabled", "open_issues_count", "license", "forks_count", "open_issues", "watchers", "default_branch"]
+  # SQL验证：验证仓库信息是否正确存储
+  sql_validation:
+    query: "SELECT COUNT(*) as count FROM github_repos WHERE name = 'Hello-World'"
+    validation_rules:
+      - field: "count"
+        operator: "greater_than"
+        expected: 0
+
+- description: "GitHub API测试 - 获取仓库分支列表"
+  type: "rest"
+  request:
+    method: "GET"
+    url_path: "/repos/octocat/Hello-World/branches"
+    params:
+      per_page: 10
+  expected:
+    status_code: 200
+  compare:
+    ignore_fields: ["name", "commit", "protected", "protection", "required_status_checks"]
+
+- description: "GitHub API测试 - 搜索仓库"
+  type: "rest"
+  request:
+    method: "GET"
+    url_path: "/search/repositories"
+    params:
+      q: "python"
+      sort: "stars"
+      order: "desc"
+      per_page: 5
+  expected:
+    status_code: 200
+    data:
+      total_count: "{{ greater_than: 0 }}"
+      incomplete_results: false
+  compare:
+    ignore_fields: ["items", "total_count"]
+
+- description: "GitHub API测试 - 使用JSON参数格式"
+  type: "rest"
+  request:
+    method: "GET"
+    url_path: "/users/octocat/repos"
+    params_json: '{"per_page": 3, "sort": "created", "direction": "desc"}'
+  expected:
+    status_code: 200
+  compare:
+    ignore_fields: ["*"]
+
+- description: "GitHub API测试 - 结合CSV数据导入"
+  type: "rest"
+  request:
+    method: "GET"
+    url_path: "/users/octocat"
+  expected:
+    status_code: 200
+  # CSV导入：导入测试数据
+  csv_import:
+    file_path: "test_data/csv/github_users.csv"
+    table_name: "github_users_import"
+  # SQL验证：验证CSV数据导入成功
+  sql_validation:
+    query: "SELECT COUNT(*) as count FROM github_users_import"
+    validation_rules:
+      - field: "count"
+        operator: "equals"
+        expected: 2
+
+- description: "GitHub API测试 - 错误处理测试"
+  type: "rest"
+  request:
+    method: "GET"
+    url_path: "/users/this-user-does-not-exist-123456789"
+  expected:
+    status_code: 404
+  compare:
+    ignore_fields: ["message", "documentation_url"]
+
+# 高级测试：结合SQL操作和数据验证
+- description: "GitHub API测试 - 完整测试流程"
+  type: "rest"
+  request:
+    method: "GET"
+    url_path: "/users/octocat"
+  expected:
+    status_code: 200
+  # SQL操作配置
+  sql_operations:
+    # 测试前清理数据
+    pre_sql: |
+      TRUNCATE TABLE github_users;
+      TRUNCATE TABLE github_repos;
+    # 测试后验证数据
+    post_sql: |
+      INSERT INTO github_users (id, login, type) VALUES (583231, 'octocat', 'User') ON DUPLICATE KEY UPDATE login = 'octocat', type = 'User';
+  # SQL验证：验证整个测试流程的数据一致性
+  sql_validation:
+    query: "SELECT COUNT(*) as count FROM github_users WHERE login = 'octocat'"
+    validation_rules:
+      - field: "count"
+        operator: "equals"
+        expected: 1

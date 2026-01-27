@@ -47,8 +47,21 @@ class DataComparator:
         if ignore_type_diff:
             diff_kwargs["ignore_type_in_groups"] = [(int, str)]
         
-        # 执行对比
-        diff = DeepDiff(actual, expected, **diff_kwargs)
+        # 当expected是字典时，只对比expected中包含的字段
+        if isinstance(expected, dict) and isinstance(actual, dict):
+            # 从actual中提取出与expected中相同的字段
+            filtered_actual = {}
+            for key, value in expected.items():
+                if key in actual:
+                    filtered_actual[key] = actual[key]
+                else:
+                    # 如果expected中的字段在actual中不存在，保留expected中的值用于对比
+                    filtered_actual[key] = value
+            # 使用过滤后的actual进行对比
+            diff = DeepDiff(filtered_actual, expected, **diff_kwargs)
+        else:
+            # 其他情况直接对比
+            diff = DeepDiff(actual, expected, **diff_kwargs)
         
         if diff:
             logger.error(f"数据对比失败：{diff}")

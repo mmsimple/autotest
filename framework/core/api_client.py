@@ -109,9 +109,11 @@ class ApiClient:
             logger.info(f"\n【响应】状态码：{response.status_code}")
             try:
                 response_json = response.json()
-                logger.info(f"响应体：{response_json}")
+                # 使用json.dumps格式化输出，增加缩进和中文支持
+                formatted_response = json.dumps(response_json, ensure_ascii=False, indent=2)
+                logger.info(f"响应体：\n{formatted_response}")
                 if graphql and "errors" in response_json and response_json["errors"]:
-                    logger.error(f"GraphQL执行错误：{response_json['errors']}")
+                    logger.error(f"GraphQL执行错误：\n{json.dumps(response_json['errors'], ensure_ascii=False, indent=2)}")
                     raise RuntimeError(f"GraphQL执行错误：{response_json['errors']}")
             except ValueError:
                 logger.info(f"响应体：{response.text}")

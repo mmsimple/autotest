@@ -1,0 +1,7 @@
+{
+    "leek-fund.aiConfig": {
+        "apiKey": "sk-1bfe7f8405894d4dbaed05a4cfa72a86",
+        "baseUrl": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        "model": "qwen3-max"
+    }
+}                                            

@@ -1,0 +1,3 @@
+id,login,type,name,company,blog,location,email,bio,public_repos,public_gists,followers,following
+583231,octocat,User,The Octocat,@github,https://github.blog,San Francisco,,"The face of GitHub",8,8,9000,9
+1024,testuser,User,Test User,,https://example.com,New York,test@example.com,Test bio,10,5,100,50

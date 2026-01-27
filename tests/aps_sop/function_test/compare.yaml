@@ -1,0 +1,39 @@
+- description: "差异计算"
+  type: "rest"  # 普通API，固定为rest
+  request:
+    method: "POST"  # 请求方法（GET/POST/PUT/DELETE）
+    url_path: "/api/sop/target/compare"  # 接口相对路径（拼接后完整URL：http://192.168.1.100:8080/api/users）
+    json_data: |
+      {
+          "minuendVersionCode": "V1.0",
+          "minuendTargetType": "demand",
+          "subtrahendVersionCode": "V1.0",
+          "subtrahendTargetType": "capacity",
+          "rateVersionCode": "RATE_V1",
+          "attributeFields": [
+              "attribute1",
+              "attribute2"
+          ]
+      }
+  # 关联对比文件（验证响应是否符合预期，可选但推荐）
+  expected:
+    status_code: 200
+    data: 
+      code: 200
+      message: "成功"
+  compare:
+    ignore_fields: ["timestamp", "traceId", "data"] 
+  sql_validation:
+    # 执行SQL查询
+    query: "SELECT id, login, type FROM github_users WHERE login = 'octocat'"
+    # 验证规则
+    validation_rules:
+      - field: "id"
+        operator: "equals"
+        expected: 583231  # 期望与API响应中的id一致
+      - field: "login"
+        operator: "equals"
+        expected: "octocat"  # 期望与API响应中的login一致
+      - field: "type"
+        operator: "equals"
+        expected: "User"  # 期望与API响应中的type一致
