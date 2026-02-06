@@ -1,5 +1,4 @@
 - description: "用户登录接口"
-  type: "rest"  # 普通API，固定为rest
   request:
     method: "POST"  # 请求方法（GET/POST/PUT/DELETE）
     url_path: "/pamirs/user"  # 登录接口相对路径
@@ -25,8 +24,7 @@
   expected:
     status_code: 200
 
-- description: "OTD执行"
-  type: "rest"  # 普通API，固定为rest
+- description: "OTD计算"
   request:
     method: "POST"  # 请求方法（GET/POST/PUT/DELETE）
     url_path: "/pamirs/DmOtd"  # 接口相对路径（拼接后完整URL：http://192.168.1.100:8080/api/users）
@@ -71,8 +69,72 @@
   compare:
     ignore_fields: ["timestamp", "traceId"] 
 
-- description: "OTD状态预览查询"
-  type: "rest"  # 普通API，固定为rest
+- description: "OTD数据结果查询"
+  request:
+    method: "POST"  # 请求方法（GET/POST/PUT/DELETE）
+    url_path: "/pamirs/DmOtd"  # 接口相对路径
+    graphql:
+      query: |
+        query {
+          oTDDocumentDataResultTransferQuery {
+            queryOne(
+              query: {documentCode: "testLmm2", documentResultSelectInfo: {generalSelectInfos: [{selectType: FUZZY_QUERY, selectField: "orderStatus", selectValue: "7"}], rangeSelectInfos: []}, pageSize: 15, currentPage: 1}
+            ) {
+              documentCode
+              documentResultSelectInfo {
+                generalSelectInfos {
+                  selectType
+                  selectField
+                  selectValue
+                  draftCode
+                }
+                rangeSelectInfos {
+                  selectField
+                  startValue
+                  endValue
+                  draftCode
+                }
+                draftCode
+              }
+              header
+              pageSize
+              currentPage
+              total
+              dataList
+              draftCode
+            }
+          }
+        }
+      variables:
+        path: "/dm_otd/uiMenubdf07a751b87452b95d2a7366694a553/ACTION#otd.OTDDocument#uiView730a2e41110c452aa5b38956e5c4b5ee"
+  # 关联对比文件（验证响应是否符合预期，可选但推荐）
+  expected:
+    status_code: 200
+  compare:
+    ignore_fields: ["timestamp", "traceId"]
+  sql_validation:
+    # 执行SQL查询，获取数据库中的OTD状态数据
+    query: "select * from t_otd_document_data_log WHERE document_code = 'testLmm2' and primary_key_value = 107"
+    # 验证规则
+    validation_rules:
+      - field: "log"
+        operator: "equals"
+        expected: "*"
+        # 关键字段配置
+        api_key_field: "fromStatus"
+        db_key_field: "from_status"
+        # 多字段映射配置
+        field_mappings:
+          - api_field: "toStatus"
+            db_field: "to_status"
+          - api_field: "arrivalTime"
+            db_field: "arrival_time"
+          - api_field: "dwellTime"
+            db_field: "dwell_time"
+        # API响应中dataList的路径
+        api_path: "data.oTDDocumentDataDetailQuery.queryOne.log"
+
+- description: "OTD状态数据查询"
   request:
     method: "POST"  # 请求方法（GET/POST/PUT/DELETE）
     url_path: "/pamirs/DmOtd?scene=uiView730a2e41110c452aa5b38956e5c4b5ee"  # 接口相对路径
@@ -105,8 +167,11 @@
         expected: "*"
         # dataList对比配置
         api_key_field: "status"
-        api_value_field: "qty"
         db_key_field: "to_status"
-        db_value_field: "qty"
+        # 多字段映射配置
+        field_mappings:
+          - api_field: "qty"
+            db_field: "qty"
         # API响应中dataList的路径
         api_path: "data.oTDDocumentStatusPreviewQuery.queryOne.dataList"
+

@@ -415,9 +415,19 @@ class ApiTestBase:
                             # 获取配置参数
                             api_path = dataList_config.get("api_path", "data.oTDDocumentStatusPreviewQuery.queryOne.dataList")
                             api_key_field = dataList_config.get("api_key_field", "status")
-                            api_value_field = dataList_config.get("api_value_field", "qty")
                             db_key_field = dataList_config.get("db_key_field", "to_status")
-                            db_value_field = dataList_config.get("db_value_field", "qty")
+                            
+                            # 获取字段映射配置（支持多字段对比）
+                            field_mappings = dataList_config.get("field_mappings", [])
+                            
+                            # 如果没有配置字段映射，使用旧的单字段配置作为默认
+                            if not field_mappings:
+                                api_value_field = dataList_config.get("api_value_field", "qty")
+                                db_value_field = dataList_config.get("db_value_field", "qty")
+                                field_mappings = [{
+                                    "api_field": api_value_field,
+                                    "db_field": db_value_field
+                                }]
                             
                             # 解析API路径获取dataList
                             api_data = actual_data
@@ -438,46 +448,116 @@ class ApiTestBase:
                                     api_dataList = json.loads(dataList_str)
                                 logger.info(f"解析API dataList：共{len(api_dataList)}个元素")
                                 logger.info(f"数据库查询结果：共{len(result)}条记录")
-                                logger.info(f"对比配置：API(key={api_key_field}, value={api_value_field}), DB(key={db_key_field}, value={db_value_field})")
+                                logger.info(f"对比配置：API(key={api_key_field}), DB(key={db_key_field}), 字段映射={field_mappings}")
                                 
-                                # 创建API数据字典
-                                api_dict = {}
+                                # 创建API数据列表（支持相同key的多条记录，支持多字段）
+                                api_list = []
                                 for item in api_dataList:
                                     key = item.get(api_key_field)
-                                    value = item.get(api_value_field)
-                                    if key is not None and value is not None:
-                                        try:
-                                            api_dict[key] = int(value)
-                                        except (ValueError, TypeError):
-                                            api_dict[key] = value
-                                logger.info(f"API数据字典：{api_dict}")
+                                    if key is not None:
+                                        api_record = {"key": key, "fields": {}}
+                                        for mapping in field_mappings:
+                                            api_field = mapping.get("api_field")
+                                            if api_field:
+                                                value = item.get(api_field)
+                                                if value is not None:
+                                                    try:
+                                                        api_record["fields"][api_field] = int(value)
+                                                    except (ValueError, TypeError):
+                                                        api_record["fields"][api_field] = value
+                                        if api_record["fields"]:
+                                            api_list.append(api_record)
+                                logger.info(f"API数据列表：{api_list}")
                                 
-                                # 创建数据库数据字典
-                                db_dict = {}
+                                # 创建数据库数据列表（支持相同key的多条记录，支持多字段）
+                                db_list = []
                                 for item in result:
                                     key = item.get(db_key_field)
-                                    value = item.get(db_value_field)
-                                    if key is not None and value is not None:
-                                        db_dict[key] = value
-                                logger.info(f"数据库数据字典：{db_dict}")
+                                    if key is not None:
+                                        db_record = {"key": key, "fields": {}}
+                                        for mapping in field_mappings:
+                                            db_field = mapping.get("db_field")
+                                            if db_field:
+                                                value = item.get(db_field)
+                                                if value is not None:
+                                                    db_record["fields"][db_field] = value
+                                        if db_record["fields"]:
+                                            db_list.append(db_record)
+                                logger.info(f"数据库数据列表：{db_list}")
                                 
-                                # 对比数据
+                                # 对比数据（挨个对比，支持多字段）
                                 all_passed = True
-                                for key, api_value in api_dict.items():
-                                    if key in db_dict:
-                                        db_value = db_dict[key]
-                                        logger.info(f"对比{key}：API={api_value}, DB={db_value}")
-                                        if api_value != db_value:
-                                            logger.error(f"{key}的值不一致：API={api_value}, DB={db_value}")
-                                            all_passed = False
-                                    else:
-                                        logger.error(f"数据库中未找到{key}的记录")
+                                
+                                # 检查API中的每条记录是否在数据库中存在
+                                for i, api_item in enumerate(api_list):
+                                    api_key = api_item["key"]
+                                    api_fields = api_item["fields"]
+                                    
+                                    # 在数据库中查找匹配的记录
+                                    matched = False
+                                    for j, db_item in enumerate(db_list):
+                                        db_key = db_item["key"]
+                                        db_fields = db_item["fields"]
+                                        
+                                        # 首先检查key是否匹配
+                                        if api_key == db_key:
+                                            # 然后检查所有字段是否匹配
+                                            fields_matched = True
+                                            for mapping in field_mappings:
+                                                api_field = mapping.get("api_field")
+                                                db_field = mapping.get("db_field")
+                                                
+                                                if api_field and db_field:
+                                                    api_value = api_fields.get(api_field)
+                                                    db_value = db_fields.get(db_field)
+                                                    
+                                                    if api_value != db_value:
+                                                        logger.error(f"✗ 对比[{i}]：key={api_key}, 字段{api_field}不匹配：API={api_value}, DB={db_value}")
+                                                        fields_matched = False
+                                                        break
+                                            
+                                            if fields_matched:
+                                                logger.info(f"✓ 对比[{i}]：key={api_key} 所有字段匹配数据库记录[{j}]")
+                                                matched = True
+                                                break
+                                    
+                                    if not matched:
+                                        logger.error(f"✗ 对比[{i}]：key={api_key} 在数据库中未找到匹配记录")
                                         all_passed = False
                                 
-                                # 检查数据库中是否有API中不存在的记录
-                                for key in db_dict:
-                                    if key not in api_dict:
-                                        logger.error(f"API中未找到{key}的记录")
+                                # 检查数据库中的每条记录是否在API中存在
+                                for i, db_item in enumerate(db_list):
+                                    db_key = db_item["key"]
+                                    db_fields = db_item["fields"]
+                                    
+                                    # 在API中查找匹配的记录
+                                    matched = False
+                                    for j, api_item in enumerate(api_list):
+                                        api_key = api_item["key"]
+                                        api_fields = api_item["fields"]
+                                        
+                                        # 首先检查key是否匹配
+                                        if db_key == api_key:
+                                            # 然后检查所有字段是否匹配
+                                            fields_matched = True
+                                            for mapping in field_mappings:
+                                                api_field = mapping.get("api_field")
+                                                db_field = mapping.get("db_field")
+                                                
+                                                if api_field and db_field:
+                                                    api_value = api_fields.get(api_field)
+                                                    db_value = db_fields.get(db_field)
+                                                    
+                                                    if api_value != db_value:
+                                                        fields_matched = False
+                                                        break
+                                            
+                                            if fields_matched:
+                                                matched = True
+                                                break
+                                    
+                                    if not matched:
+                                        logger.error(f"✗ 数据库记录[{i}]：key={db_key} 在API中未找到匹配记录")
                                         all_passed = False
                                 
                                 if not all_passed:
