@@ -1,0 +1,386 @@
+- description: "用户登录接口"
+  request:
+    method: "POST"  # 请求方法（GET/POST/PUT/DELETE）
+    url_path: "/pamirs/user"  # 登录接口相对路径
+    graphql:
+      query: |
+        mutation {
+          pamirsUserTransientMutation {
+            login(
+              user: {login: "admin", password: "2728e1593adaabaefa2466076d210596", picCode: ""}
+            ) {
+              redirect {
+                id
+              }
+              broken
+              errorMsg
+              errorCode
+              errorField
+            }
+          }
+        }
+
+  # 关联对比文件（验证响应是否符合预期，可选但推荐）
+  expected:
+    status_code: 200
+
+- description: "物料主数据"
+  request:
+    method: "POST"  # 请求方法（GET/POST/PUT/DELETE）
+    url_path: "/pamirs/DFMS?scene=MenuuiMenu7623b6c7850c46f78bc8ae86f6caca19"  # 接口相对路径
+    graphql:
+      query: |
+        query {
+          dFMSMaterialQuery {
+            queryPage(
+              page: {currentPage: 1, size: 15}
+              queryWrapper: {rsql: "(1==1) and (1==1)", queryData: "{}"}
+            ) {
+              content {
+                code
+                mmName
+                techPicNum
+                productDomain
+                productStatus
+                manPlant {
+                  orgName
+                  code
+                  id
+                }
+                productType
+                writeDate
+                id
+                manPlantCode
+              }
+              totalPages
+              totalElements
+            }
+          }
+        }
+      variables:
+        scene: "MenuuiMenu7623b6c7850c46f78bc8ae86f6caca19"
+        path: "/shmc_dfms/uiMenu7623b6c7850c46f78bc8ae86f6caca19"
+  # 关联对比文件（验证响应是否符合预期，可选但推荐）
+  expected:
+    status_code: 200
+  compare:
+    ignore_fields: ["timestamp", "traceId"]
+
+- description: "生产组织"
+  request:
+    method: "POST"  # 请求方法（GET/POST/PUT/DELETE）
+    url_path: "/pamirs/DFMS?scene=MenuuiMenu422efeca4b424b3db6613ed1061606a3"  # 接口相对路径
+    graphql:
+      query: |
+        query {
+          dFMSProductionOrganizationQuery {
+            queryPage(
+              page: {currentPage: 1, size: 15}
+              queryWrapper: {rsql: "(1==1) and (1==1)", queryData: "{}"}
+            ) {
+              content {
+                code
+                orgName
+                resourceCountry {
+                  code
+                  name
+                  id
+                }
+                timeZone
+                createUserName
+                createDate
+                writeUserName
+                writeDate
+                id
+                resourceCountryCode
+              }
+              totalPages
+              totalElements
+            }
+          }
+        }
+      variables:
+        scene: "MenuuiMenu422efeca4b424b3db6613ed1061606a3"
+        path: "/shmc_dfms/uiMenu422efeca4b424b3db6613ed1061606a3"
+  # 关联对比文件（验证响应是否符合预期，可选但推荐）
+  expected:
+    status_code: 200
+  compare:
+    ignore_fields: ["timestamp", "traceId"]
+
+- description: "销售组织"
+  request:
+    method: "POST"  # 请求方法（GET/POST/PUT/DELETE）
+    url_path: "/pamirs/DFMS?scene=MenuuiMenu21de9418baca4e9e8c09d3abcd6184ad"  # 接口相对路径
+    graphql:
+      query: |
+        query {
+          dFMSSalesOrganizationQuery {
+            queryPage(
+              page: {currentPage: 1, size: 15}
+              queryWrapper: {rsql: "(1==1) and (1==1)", queryData: "{}"}
+            ) {
+              content {
+                code
+                orgName
+                resourceCountry {
+                  code
+                  name
+                  id
+                }
+                timeZone
+                remark
+                createUserName
+                createDate
+                writeUserName
+                writeDate
+                id
+                resourceCountryCode
+              }
+              totalPages
+              totalElements
+            }
+          }
+        }
+      variables:
+        scene: "MenuuiMenu21de9418baca4e9e8c09d3abcd6184ad"
+        path: "/shmc_dfms/uiMenu21de9418baca4e9e8c09d3abcd6184ad"
+  # 关联对比文件（验证响应是否符合预期，可选但推荐）
+  expected:
+    status_code: 200
+  compare:
+    ignore_fields: ["timestamp", "traceId"]
+
+- description: "客户主数据"
+  request:
+    method: "POST"  # 请求方法（GET/POST/PUT/DELETE）
+    url_path: "/pamirs/DFMS?scene=MenuuiMenu41fb451688954d4399f44413f6a040d2"  # 接口相对路径
+    graphql:
+      query: |
+        query {
+          dFMSCustomerQuery {
+            queryPage(
+              page: {currentPage: 1, size: 15}
+              queryWrapper: {rsql: "(1==1) and (1==1)", queryData: "{}"}
+            ) {
+              content {
+                code
+                customerName
+                tradeMode
+                isConsignment
+                deliveryAddress
+                pricingPrinciple
+                vmiWarehouse {
+                  code
+                  id
+                  warehouseName
+                }
+                group
+                customerCategory
+                businessDepartment
+                businessOffice
+                currency
+                salesperson
+                region
+                customerLevel
+                project {
+                  code
+                  id
+                  projectName
+                }
+                writeDate
+                id
+                vmiWarehouseCode
+                relationProjectCode
+              }
+              totalPages
+              totalElements
+            }
+          }
+        }
+      variables:
+        scene: "MenuuiMenu41fb451688954d4399f44413f6a040d2"
+        path: "/shmc_dfms/uiMenu41fb451688954d4399f44413f6a040d2"
+  # 关联对比文件（验证响应是否符合预期，可选但推荐）
+  expected:
+    status_code: 200
+  compare:
+    ignore_fields: ["timestamp", "traceId"]
+
+
+- description: "项目查询"
+  request:
+    method: "POST"  # 请求方法（GET/POST/PUT/DELETE）
+    url_path: "/pamirs/DFMS?scene=MenuuiMenua3b20f53369549fcad80c08909d3e62f"  # 接口相对路径
+    graphql:
+      query: |
+        query {
+          dFMSProjectQuery {
+            queryPage(
+              page: {currentPage: 1, size: 15}
+              queryWrapper: {rsql: "(1==1) and (1==1)", queryData: "{}"}
+            ) {
+              content {
+                code
+                projectName
+                customerCode
+                customer {
+                  code
+                  id
+                  customerName
+                }
+                effectiveDate
+                inactiveDate
+                isEnabled
+                department
+                salesperson {
+                  employeeName
+                  code
+                  id
+                }
+                logistician {
+                  employeeName
+                  code
+                  id
+                }
+                currency
+                writeDate
+                id
+                salespersonCode
+                logisticianCode
+              }
+              totalPages
+              totalElements
+            }
+          }
+        }
+      variables:
+        scene: "MenuuiMenua3b20f53369549fcad80c08909d3e62f"
+        path: "/shmc_dfms/uiMenua3b20f53369549fcad80c08909d3e62f"
+  # 关联对比文件（验证响应是否符合预期，可选但推荐）
+  expected:
+    status_code: 200
+  compare:
+    ignore_fields: ["timestamp", "traceId"]
+
+- description: "仓库查询"
+  request:
+    method: "POST"  # 请求方法（GET/POST/PUT/DELETE）
+    url_path: "/pamirs/DFMS?scene=MenuuiMenu5cb1e0d9796245c0b61a39c643e2d735"  # 接口相对路径
+    graphql:
+      query: |
+        query {
+          dFMSWarehouseQuery {
+            queryPage(
+              page: {currentPage: 1, size: 15}
+              queryWrapper: {rsql: "(1==1) and (1==1)", queryData: "{}"}
+            ) {
+              content {
+                code
+                warehouseName
+                warehouseAttr
+                warehouseAttrCode
+                organizationCode
+                productionOrganization {
+                  orgName
+                  code
+                  id
+                }
+                customerOrgBu
+                effectiveTime
+                inactiveTime
+                status
+                writeDate
+                id
+              }
+              totalPages
+              totalElements
+            }
+          }
+        }
+      variables:
+        scene: "MenuuiMenu5cb1e0d9796245c0b61a39c643e2d735"
+        path: "/shmc_dfms/uiMenu5cb1e0d9796245c0b61a39c643e2d735"
+  # 关联对比文件（验证响应是否符合预期，可选但推荐）
+  expected:
+    status_code: 200
+  compare:
+    ignore_fields: ["timestamp", "traceId"]
+
+- description: "包装数据查询"
+  request:
+    method: "POST"  # 请求方法（GET/POST/PUT/DELETE）
+    url_path: "/pamirs/DFMS?scene=MenuuiMenu409067b6aa714e7e88d4dfae0463eda2"  # 接口相对路径
+    graphql:
+      query: |
+        query {
+          dFMSPackingDataQuery {
+            queryPage(
+              page: {currentPage: 1, size: 15}
+              queryWrapper: {rsql: "(1==1) and (1==1)", queryData: "{}"}
+            ) {
+              content {
+                code
+                material {
+                  code
+                  id
+                  mmName
+                  techPicNum
+                }
+                packingQty
+                writeDate
+                id
+                model
+              }
+              totalPages
+              totalElements
+            }
+          }
+        }
+      variables:
+        scene: "MenuuiMenu409067b6aa714e7e88d4dfae0463eda2"
+        path: "/shmc_dfms/uiMenu409067b6aa714e7e88d4dfae0463eda2"
+  # 关联对比文件（验证响应是否符合预期，可选但推荐）
+  expected:
+    status_code: 200
+  compare:
+    ignore_fields: ["timestamp", "traceId"]
+
+
+- description: "人员查询"
+  request:
+    method: "POST"  # 请求方法（GET/POST/PUT/DELETE）
+    url_path: "/pamirs/DFMS?scene=MenuuiMenua996add68bf140d696e82a78ea5fa72a"  # 接口相对路径
+    graphql:
+      query: |
+        query {
+          dFMSPersonnelQuery {
+            queryPage(
+              page: {currentPage: 1, size: 15}
+              queryWrapper: {rsql: "(1==1) and (1==1)", queryData: "{}"}
+            ) {
+              content {
+                code
+                employeeName
+                mobilePhone
+                email
+                status
+                writeUserName
+                id
+              }
+              totalPages
+              totalElements
+            }
+          }
+        }
+      variables:
+        scene: "MenuuiMenua996add68bf140d696e82a78ea5fa72a"
+        path: "/shmc_dfms/uiMenua996add68bf140d696e82a78ea5fa72a"
+  # 关联对比文件（验证响应是否符合预期，可选但推荐）
+  expected:
+    status_code: 200
+  compare:
+    ignore_fields: ["timestamp", "traceId"]
+
+
+
