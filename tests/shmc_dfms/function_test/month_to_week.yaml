@@ -1,0 +1,43 @@
+- description: "月度预测导入_只给第一周"
+  request:
+    method: "POST"  # 请求方法（GET/POST/PUT/DELETE）
+    url_path: "/pamirs/DFMS"  # 接口相对路径
+    graphql:
+      query: |
+        mutation {
+          dFMSForecastVersionMutation {
+            monthForecastImport(
+              data: {versionFile: "http://10.0.0.229:32004/oinone-dev/upload/sgmwdev/2026/04/01/月度预测导入_只给第一周_1775012306209.xlsx", monthForecastImportTemplate: "https://yhfoinone.oss-cn-beijing.aliyuncs.com/upload/2026/03/15/月度预测导入_1773518154387.xlsx", id: 861642758237032557}
+            ) {
+              versionFile
+              monthForecastImportTemplate
+              id
+            }
+          }
+        }
+      variables:
+        path: "/shmc_dfms/uiMenu04cf2a5ffebd4f0f9130bded02b1842f/ACTION#DFMS.DFMSForecastVersion#uiViewa02d0cafcd3c498a9e3266897962b142/ACTION#$$#monthForecastImport"
+  # 关联对比文件（验证响应是否符合预期，可选但推荐）
+  expected:
+    status_code: 200
+  compare:
+    ignore_fields: ["timestamp", "traceId"]
+  sql_validation:
+    # 执行SQL查询，获取数据库中的月度预测数据
+    query: "SELECT * FROM tb_dfms_customer_forecast 
+            WHERE forecast_version_code = '202614' 
+              AND project_code = 'C21002' 
+              AND product_code = '1054900000382' 
+              AND model = 'Z011-GD05'
+            ORDER BY weekly_no ASC;"
+    # 预期结果文件（JSON或CSV格式）
+    expected_file: "expected_forecast_data.json"
+    # 验证规则
+    validation_rules:
+      - field: "dataList"
+        operator: "equals"
+        expected: "*"
+        # API响应路径，指向mutation的返回结果
+        api_path: "data.dFMSForecastVersionMutation.monthForecastImport"
+        # 由于这是导入操作，我们主要验证SQL查询是否返回数据
+        # 这里可以根据实际需要调整字段映射

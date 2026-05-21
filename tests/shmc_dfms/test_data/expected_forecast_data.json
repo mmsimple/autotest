@@ -1,0 +1,38 @@
+[
+  {
+    "forecast_version_code": "202614",
+    "project_code": "C21002",
+    "product_code": "1054900000382",
+    "model": "Z011-GD05",
+    "weekly_no": 1,
+    "forecast_qty": 100,
+    "create_date": "2026-04-01"
+  },
+  {
+    "forecast_version_code": "202614",
+    "project_code": "C21002",
+    "product_code": "1054900000382",
+    "model": "Z011-GD05",
+    "weekly_no": 2,
+    "forecast_qty": 150,
+    "create_date": "2026-04-01"
+  },
+  {
+    "forecast_version_code": "202614",
+    "project_code": "C21002",
+    "product_code": "1054900000382",
+    "model": "Z011-GD05",
+    "weekly_no": 3,
+    "forecast_qty": 200,
+    "create_date": "2026-04-01"
+  },
+  {
+    "forecast_version_code": "202614",
+    "project_code": "C21002",
+    "product_code": "1054900000382",
+    "model": "Z011-GD05",
+    "weekly_no": 4,
+    "forecast_qty": 120,
+    "create_date": "2026-04-01"
+  }
+]

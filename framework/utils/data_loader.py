@@ -1,5 +1,6 @@
 import yaml
 import csv
+import json
 from pathlib import Path
 from typing import Dict, List, Any
 from .common import logger
@@ -76,3 +77,20 @@ class DataLoader:
         except Exception as e:
             logger.error(f"保存CSV文件失败：{file_path} - {str(e)}")
             raise RuntimeError(f"保存CSV文件失败：{str(e)}")
+    
+    @staticmethod
+    def load_json(file_path: str) -> Any:
+        """加载JSON文件"""
+        file_path = Path(file_path)
+        if not file_path.exists():
+            logger.error(f"JSON文件不存在：{file_path}")
+            raise FileNotFoundError(f"JSON文件不存在：{file_path}")
+        
+        try:
+            with open(file_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            logger.info(f"成功加载JSON文件：{file_path}")
+            return data
+        except Exception as e:
+            logger.error(f"加载JSON文件失败：{file_path} - {str(e)}")
+            raise RuntimeError(f"加载JSON文件失败：{str(e)}")
